@@ -5,6 +5,7 @@ edition = "2024"
 description = "Lightweight, standalone subtitle restyling tool"
 license = "MIT"
 readme = "README.md"
+repository = "https://github.com/trckpxl/ass-restyle"
 keywords = ["subtitles", "ass", "ssa", "styling"]
 categories = ["command-line-utilities", "multimedia"]
 
