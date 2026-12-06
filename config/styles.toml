@@ -1,0 +1,837 @@
+# restyle style presets - documentation: docs/configuration.md
+# Each preset lists every style explicitly; unset style fields fall back
+# to the preset base style. Presets listed here override built-in presets
+# with the same name (case-insensitive); other built-ins stay available.
+version = 1
+
+[[preset]]
+name = "gandhi"
+description = "A GandhiSans-Bold preset, commonly used by GJM and MTBB. https://www.fontsquirrel.com/fonts/gandhi-sans"
+
+[[preset.style]]
+name = "Default"
+fontname = "Gandhi Sans"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00000000"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Overlap"
+fontname = "Gandhi Sans"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Alt"
+fontname = "Gandhi Sans"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Flashback"
+fontname = "Gandhi Sans"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00013E12"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset]]
+name = "cabin"
+description = "Cabin preset. https://fonts.google.com/specimen/Cabin"
+
+[[preset.style]]
+name = "Default"
+fontname = "Cabin"
+fontsize = 85.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00000000"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 50
+encoding = 1
+
+[[preset.style]]
+name = "Overlap"
+fontname = "Cabin"
+fontsize = 85.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 50
+encoding = 1
+
+[[preset.style]]
+name = "Alt"
+fontname = "Cabin"
+fontsize = 85.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 50
+encoding = 1
+
+[[preset.style]]
+name = "Flashback"
+fontname = "Cabin"
+fontsize = 85.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00013E12"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 50
+encoding = 1
+
+[[preset]]
+name = "cabin_f"
+description = "A custom Cabin variant with adjusted font size and margins (by RaptoR)."
+
+[[preset.style]]
+name = "Default"
+fontname = "Cabin F"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00000000"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Overlap"
+fontname = "Cabin F"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Alt"
+fontname = "Cabin F"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Flashback"
+fontname = "Cabin F"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00013E12"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset]]
+name = "lato"
+description = "Lato preset. https://fonts.google.com/specimen/Lato"
+
+[[preset.style]]
+name = "Default"
+fontname = "Lato"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00000000"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Overlap"
+fontname = "Lato"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Alt"
+fontname = "Lato"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Flashback"
+fontname = "Lato"
+fontsize = 75.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00013E12"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.2
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset]]
+name = "merriweather"
+description = "Merriweather preset. https://fonts.google.com/specimen/Merriweather"
+
+[[preset.style]]
+name = "Default"
+fontname = "Merriweather"
+fontsize = 78.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00000000"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.3
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Overlap"
+fontname = "Merriweather"
+fontsize = 78.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.3
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Alt"
+fontname = "Merriweather"
+fontsize = 78.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.3
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Flashback"
+fontname = "Merriweather"
+fontsize = 78.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00013E12"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.3
+shadow = 1.5
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset]]
+name = "amazon_ember"
+description = "Amazon Ember preset. https://developer.amazon.com/en-US/alexa/branding"
+
+[[preset.style]]
+name = "Default"
+fontname = "Amazon Ember"
+fontsize = 78.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00000000"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.5
+shadow = 1.3
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Overlap"
+fontname = "Amazon Ember"
+fontsize = 78.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.5
+shadow = 1.3
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Alt"
+fontname = "Amazon Ember"
+fontsize = 78.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.5
+shadow = 1.3
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset.style]]
+name = "Flashback"
+fontname = "Amazon Ember"
+fontsize = 78.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00013E12"
+back_color = "&HA0000000"
+bold = true
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.5
+shadow = 1.3
+alignment = 2
+margin_l = 180
+margin_r = 180
+margin_v = 55
+encoding = 1
+
+[[preset]]
+name = "ltf"
+description = "LinotypeFinnegan Medium preset, commonly used by Commie and Kaleido."
+
+[[preset.style]]
+name = "Default"
+fontname = "LTFinnegan Medium"
+fontsize = 72.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00000000"
+back_color = "&HA0000000"
+bold = false
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 1.5
+alignment = 2
+margin_l = 185
+margin_r = 185
+margin_v = 60
+encoding = 1
+
+[[preset.style]]
+name = "Overlap"
+fontname = "LTFinnegan Medium"
+fontsize = 72.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = false
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 1.5
+alignment = 2
+margin_l = 185
+margin_r = 185
+margin_v = 60
+encoding = 1
+
+[[preset.style]]
+name = "Alt"
+fontname = "LTFinnegan Medium"
+fontsize = 72.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = false
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 1.5
+alignment = 2
+margin_l = 185
+margin_r = 185
+margin_v = 60
+encoding = 1
+
+[[preset.style]]
+name = "Flashback"
+fontname = "LTFinnegan Medium"
+fontsize = 72.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00013E12"
+back_color = "&HA0000000"
+bold = false
+italic = false
+underline = false
+strike_out = false
+scale_x = 100.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 1.5
+alignment = 2
+margin_l = 185
+margin_r = 185
+margin_v = 60
+encoding = 1
+
+[[preset]]
+name = "fira"
+description = "Fira Sans Medium preset. https://fonts.google.com/specimen/Fira+Sans"
+
+[[preset.style]]
+name = "Default"
+fontname = "Fira Sans Medium"
+fontsize = 70.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00000000"
+back_color = "&HA0000000"
+bold = false
+italic = false
+underline = false
+strike_out = false
+scale_x = 103.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 2.5
+alignment = 2
+margin_l = 185
+margin_r = 185
+margin_v = 56
+encoding = 1
+
+[[preset.style]]
+name = "Overlap"
+fontname = "Fira Sans Medium"
+fontsize = 70.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = false
+italic = false
+underline = false
+strike_out = false
+scale_x = 103.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 2.5
+alignment = 2
+margin_l = 185
+margin_r = 185
+margin_v = 56
+encoding = 1
+
+[[preset.style]]
+name = "Alt"
+fontname = "Fira Sans Medium"
+fontsize = 70.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00743E15"
+back_color = "&HA0000000"
+bold = false
+italic = false
+underline = false
+strike_out = false
+scale_x = 103.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 2.5
+alignment = 2
+margin_l = 185
+margin_r = 185
+margin_v = 56
+encoding = 1
+
+[[preset.style]]
+name = "Flashback"
+fontname = "Fira Sans Medium"
+fontsize = 70.0
+primary_color = "&H00FFFFFF"
+secondary_color = "&H000000FF"
+outline_color = "&H00013E12"
+back_color = "&HA0000000"
+bold = false
+italic = false
+underline = false
+strike_out = false
+scale_x = 103.0
+scale_y = 100.0
+spacing = 0.0
+angle = 0.0
+border_style = 1
+outline = 3.6
+shadow = 2.5
+alignment = 2
+margin_l = 185
+margin_r = 185
+margin_v = 56
+encoding = 1

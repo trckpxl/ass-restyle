@@ -1,0 +1,49 @@
+# restyle configuration - documentation: docs/configuration.md
+# Remove a key to fall back to its default value; an explicitly empty
+# list ([]) always means "disabled", never "default".
+version = 1
+
+[process]
+# Preset used when --preset is not passed on the command line.
+preset = "gandhi"
+# Operations and the order they run in.
+# Valid names: "unfuck-cr", "restyle", "clean"
+operations = ["unfuck-cr", "restyle"]
+
+# Port of muxtools' SubFile.unfuck_cr().
+[unfuck_cr]
+default_style = "Default"
+# Styles whose name contains "flashback" stay "Flashback" when true.
+keep_flashback = true
+# Styles converted to default_style (substring match, case-insensitive).
+dialogue_styles = ["main", "default", "narrator", "narration", "bottomcenter"]
+# Styles converted to default_style with an \an8 tag prepended.
+top_styles = ["top"]
+# Styles converted to default_style with an \i1 tag prepended.
+italics_styles = ["italics", "internal"]
+alt_style = "Alt"
+# Identifiers for alt/overlap styles; absent (or []) means none.
+# alt_styles = ["overlap"]
+# Match style names exactly instead of by substring.
+exact_names = false
+# Custom replacements, matched in order before every other rule.
+# Each entry: name (style substring), tags (prepended without braces)
+# and optional margin_l / margin_r overrides. Use replacements = [] to disable.
+replacements = [
+  { name = "TopLeft", tags = "\\an7", margin_l = 25, margin_r = 25 },
+  { name = "TopRight", tags = "\\an9", margin_l = 25, margin_r = 25 },
+  { name = "CenterLeft", tags = "\\an4", margin_l = 25, margin_r = 25 },
+  { name = "CenterCenter", tags = "\\an5", margin_l = 25, margin_r = 25 },
+  { name = "CenterRight", tags = "\\an6", margin_l = 25, margin_r = 25 },
+  { name = "BottomLeft", tags = "\\an1", margin_l = 25, margin_r = 25 },
+  { name = "BottomRight", tags = "\\an3", margin_l = 25, margin_r = 25 },
+]
+
+# Port of muxtools' SubFile.restyle().
+[restyle]
+# Delete unused styles after restyling (clean_styles).
+clean_after = true
+# Delete all existing styles before adding the preset styles.
+delete_existing = false
+# Resize the preset when PlayResY is not 1080.
+adjust_styles = true
