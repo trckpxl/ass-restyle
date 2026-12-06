@@ -1,31 +1,28 @@
 # restyle configuration - documentation: docs/configuration.md
-# Remove a key to fall back to its default value; an explicitly empty
-# list ([]) always means "disabled", never "default".
+# Remove a key to fall back to its default value; a rule category is
+# turned off with enabled = false (or an empty names list).
 version = 1
+
+# Style names and matching rules shared by the unfuck categories.
+[general]
+default_style = "Default"
+alt_style = "Alt"
+# Styles whose name contains "flashback" stay "Flashback" when true.
+keep_flashback = true
+# Match style names exactly instead of by substring.
+exact_names = false
 
 [process]
 # Preset used when --preset is not passed on the command line.
 preset = "gandhi"
 # Operations and the order they run in.
-# Valid names: "unfuck-cr", "restyle", "clean"
-operations = ["unfuck-cr", "restyle"]
+# Valid names: "unfuck", "restyle", "clean"
+operations = ["unfuck", "restyle"]
 
-# Port of muxtools' SubFile.unfuck_cr().
-[unfuck_cr]
-default_style = "Default"
-# Styles whose name contains "flashback" stay "Flashback" when true.
-keep_flashback = true
-# Styles converted to default_style (substring match, case-insensitive).
-dialogue_styles = ["main", "default", "narrator", "narration", "bottomcenter"]
-# Styles converted to default_style with an \an8 tag prepended.
-top_styles = ["top"]
-# Styles converted to default_style with an \i1 tag prepended.
-italics_styles = ["italics", "internal"]
-alt_style = "Alt"
-# Identifiers for alt/overlap styles; absent (or []) means none.
-# alt_styles = ["overlap"]
-# Match style names exactly instead of by substring.
-exact_names = false
+# Port of muxtools' unfuck routine (SubFile).
+[unfuck]
+# Master switch: false makes the unfuck operation a no-op.
+enabled = true
 # Custom replacements, matched in order before every other rule.
 # Each entry: name (style substring), tags (prepended without braces)
 # and optional margin_l / margin_r overrides. Use replacements = [] to disable.
@@ -38,6 +35,26 @@ replacements = [
   { name = "BottomLeft", tags = "\\an1", margin_l = 25, margin_r = 25 },
   { name = "BottomRight", tags = "\\an3", margin_l = 25, margin_r = 25 },
 ]
+
+# Styles converted to default_style (substring match, case-insensitive).
+[unfuck.dialogue_styles]
+enabled = true
+names = ["main", "default", "narrator", "narration", "bottomcenter"]
+
+# Styles converted to default_style with an \an8 tag prepended.
+[unfuck.top_styles]
+enabled = true
+names = ["top"]
+
+# Styles converted to default_style with an \i1 tag prepended.
+[unfuck.italics_styles]
+enabled = true
+names = ["italics", "internal"]
+
+# Identifiers for alt/overlap styles; none by default.
+[unfuck.alt_styles]
+enabled = true
+names = []
 
 # Port of muxtools' SubFile.restyle().
 [restyle]

@@ -1,13 +1,13 @@
 # Compatibility with the reference implementation
 
 `restyle` ports the subtitle styling functionality of `muxtools`
-(`restyle()`, `unfuck_cr()`, `clean_styles()`, `edit_style()`,
+(`restyle()`, the unfuck routine, `clean_styles()`, `edit_style()`,
 `get_complimenting_styles()`, `resize_preset()` and the eight built-in
 presets) plus the `ass` package's parsing and serialisation rules.
 
 The regression tests in `tests/compat.rs` mirror
 `muxtools/tests/test_sub_restyling.py`: they process the upstream
-input fixtures with `unfuck_cr()` + `restyle(gandhi)` and compare the
+input fixtures with the unfuck routine + `restyle(gandhi)` and compare the
 **style names in order** and every **event's `(style, text)` pair in
 order** against the stored output fixtures, with a strict length check
 — the same comparison methodology the reference test uses.
@@ -48,7 +48,7 @@ fixtures were produced with a different output policy (see below).
 - Font size and margins are formatted as integers, outline and shadow
   as floats — matching the reference's per-field formatting.
 
-### `unfuck_cr`
+### `unfuck`
 
 - Runs over **all** events, `Comment` events included.
 - Per-event precedence: custom replacement (first matching entry,
@@ -127,8 +127,12 @@ styles are ported:
 - `edit_style` changes only the style name.
 
 The default `config/styles.toml` written by `restyle config init`
-lists all four styles of all eight presets explicitly; a test parses it
-back and compares it to the built-ins, so the two can never drift.
+expresses all four styles of all eight presets compactly: the
+`Default` style holds the values that differ from the preset base
+style and `Overlap`/`Alt`/`Flashback` declare `extends = "Default"`
+plus only their differing `outline_color`. A test parses it back,
+resolves the inheritance and compares the result to the built-ins, so
+the two can never drift.
 
 ### Custom replacements
 
@@ -164,7 +168,7 @@ here so the difference is never a surprise.
 | 8 | **`PlayResY` that is not an integer** | `_parse_int_header` yields `0`, so resizing is applied against height 0. | Falls back to `360`, the documented default. | The reference's `0` produces absurd sizes; the fallback matches `restyle()`'s own documented default. |
 | 9 | **Style name matching in `restyle`** | Python `str.casefold()`. | `to_lowercase()`. | Equivalent for the ASCII style names used in subtitle files. |
 | 10 | **Input line endings** | Handled by the `ass` reader. | `CRLF`/`CR` on input are normalised to `LF` on write (output policy). | Output policy. |
-| 11 | **`CaseFold` in `unfuck_cr`** | `style.lower()` / `name.casefold()`. | `to_lowercase()`. | Same reasoning as #9. |
+| 11 | **`CaseFold` in the unfuck routine** | `style.lower()` / `name.casefold()`. | `to_lowercase()`. | Same reasoning as #9. |
 
 ## Not ported (out of scope)
 
@@ -179,8 +183,8 @@ purely as parse/compare inputs.
 | File | Origin |
 | --- | --- |
 | `tests/fixtures/vigilantes_in.ass` | `muxtools/tests/test-data/input/vigilantes_s01e01_en.ass` |
-| `tests/fixtures/vigilantes_out.ass` | `muxtools/tests/test-data/output/vigilantes_s01e01_en_unfuck_cr_restyled.ass` |
+| `tests/fixtures/vigilantes_out.ass` | `muxtools/tests/test-data/output/` — the vigilantes fixture produced by the unfuck + restyle test |
 | `tests/fixtures/lastboss_in.ass` | `muxtools/tests/test-data/input/A.Wild.Last.Boss…track3.eng.ass` |
-| `tests/fixtures/lastboss_out.ass` | `muxtools/tests/test-data/output/A.Wild.Last.Boss.Appeared.S01E01.unfuck_cr_restyled.ass` |
+| `tests/fixtures/lastboss_out.ass` | `muxtools/tests/test-data/output/` — the last-boss fixture produced by the unfuck + restyle test |
 
 They are distributed under the WTFPL, as in the upstream repository.

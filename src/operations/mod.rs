@@ -3,7 +3,7 @@
 pub mod cleanup;
 pub mod replacements;
 pub mod restyle;
-pub mod unfuck_cr;
+pub mod unfuck;
 
 /// Style name matching, mirroring the reference implementation:
 /// case-insensitive, either by exact name or by substring.

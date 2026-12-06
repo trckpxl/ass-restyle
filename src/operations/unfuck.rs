@@ -1,13 +1,13 @@
-//! `unfuck_cr`: replaces positional/italics/top styles with override tags.
+//! `unfuck`: replaces positional/italics/top styles with override tags.
 
 use crate::ass::document::Document;
 use crate::ass::tags::prepend_tags;
-use crate::config::schema::UnfuckCrConfig;
+use crate::config::schema::{GeneralConfig, UnfuckConfig};
 use crate::operations::{any_matches, name_matches};
 
 /// Counters reported by [`apply`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct UnfuckCrStats {
+pub struct UnfuckStats {
     /// Lines whose style was converted by a custom replacement.
     pub replaced: usize,
     /// Lines that received `\i1` and/or `\an8` tags.
@@ -18,21 +18,26 @@ pub struct UnfuckCrStats {
 
 /// The style a line is converted to (port of the reference's
 /// `get_default` inner function).
-fn get_default(style: &str, config: &UnfuckCrConfig, allow_default: bool) -> String {
-    let mut placeholder = config.default_style.clone();
+fn get_default(
+    style: &str,
+    general: &GeneralConfig,
+    unfuck: &UnfuckConfig,
+    allow_default: bool,
+) -> String {
+    let mut placeholder = general.default_style.clone();
     let mut is_default = true;
 
-    if let Some(alt_styles) = &config.alt_styles {
-        for candidate in alt_styles {
-            if name_matches(candidate, style, config.exact_names) {
-                placeholder = config.alt_style.clone();
+    if unfuck.alt_styles.enabled {
+        for candidate in &unfuck.alt_styles.names {
+            if name_matches(candidate, style, general.exact_names) {
+                placeholder = general.alt_style.clone();
                 is_default = false;
             }
         }
     }
 
     if style.to_lowercase().contains("flashback") {
-        return if !config.keep_flashback {
+        return if !general.keep_flashback {
             placeholder
         } else {
             "Flashback".to_string()
@@ -50,7 +55,9 @@ fn get_default(style: &str, config: &UnfuckCrConfig, allow_default: bool) -> Str
     }
 }
 
-/// Applies `unfuck_cr` to every event of the document.
+/// Applies `unfuck` to every event of the document.
+///
+/// Nothing happens at all when `[unfuck].enabled` is `false`.
 ///
 /// Processing order per line (identical to the reference):
 /// 1. custom replacement (first match wins and short-circuits),
@@ -59,19 +66,22 @@ fn get_default(style: &str, config: &UnfuckCrConfig, allow_default: bool) -> Str
 /// 4. dialogue style conversion.
 ///
 /// Afterwards `clean_styles` runs, exactly like the reference.
-pub fn apply(doc: &mut Document, config: &UnfuckCrConfig) -> UnfuckCrStats {
-    let mut stats = UnfuckCrStats::default();
+pub fn apply(doc: &mut Document, general: &GeneralConfig, unfuck: &UnfuckConfig) -> UnfuckStats {
+    let mut stats = UnfuckStats::default();
+    if !unfuck.enabled {
+        return stats;
+    }
 
     for event in doc.events_mut() {
         let original_style = event.style.clone();
         let original_text = event.text.clone();
 
-        if let Some(replacement) = config.replacements.as_deref().and_then(|replacements| {
+        if let Some(replacement) = unfuck.replacements.as_deref().and_then(|replacements| {
             replacements
                 .iter()
-                .find(|r| name_matches(&r.name, &event.style, config.exact_names))
+                .find(|r| name_matches(&r.name, &event.style, general.exact_names))
         }) {
-            let style = get_default(&event.style, config, true);
+            let style = get_default(&event.style, general, unfuck, true);
             event.style = style;
             event.text = prepend_tags(&event.text, &replacement.tags);
             if let Some(margin) = replacement.margin_l {
@@ -87,17 +97,17 @@ pub fn apply(doc: &mut Document, config: &UnfuckCrConfig) -> UnfuckCrStats {
             continue;
         }
 
-        let add_italics_tag = config
-            .italics_styles
-            .as_deref()
-            .is_some_and(|list| any_matches(list, &event.style, config.exact_names));
-        let add_top_tag = config
-            .top_styles
-            .as_deref()
-            .is_some_and(|list| any_matches(list, &event.style, config.exact_names));
+        let add_italics_tag = unfuck.italics_styles.enabled
+            && any_matches(
+                &unfuck.italics_styles.names,
+                &event.style,
+                general.exact_names,
+            );
+        let add_top_tag = unfuck.top_styles.enabled
+            && any_matches(&unfuck.top_styles.names, &event.style, general.exact_names);
 
         if add_italics_tag || add_top_tag {
-            let style = get_default(&event.style, config, true);
+            let style = get_default(&event.style, general, unfuck, true);
             event.style = style;
             let mut tags = String::new();
             if add_italics_tag {
@@ -110,13 +120,17 @@ pub fn apply(doc: &mut Document, config: &UnfuckCrConfig) -> UnfuckCrStats {
             stats.tagged += 1;
         }
 
-        let style = get_default(&event.style, config, false);
+        let style = get_default(&event.style, general, unfuck, false);
         event.style = style;
 
-        if let Some(dialogue_styles) = &config.dialogue_styles
-            && any_matches(dialogue_styles, &event.style, config.exact_names)
+        if unfuck.dialogue_styles.enabled
+            && any_matches(
+                &unfuck.dialogue_styles.names,
+                &event.style,
+                general.exact_names,
+            )
         {
-            event.style = config.default_style.clone();
+            event.style = general.default_style.clone();
         }
 
         if event.style != original_style || event.text != original_text {
@@ -131,7 +145,7 @@ pub fn apply(doc: &mut Document, config: &UnfuckCrConfig) -> UnfuckCrStats {
 mod tests {
     use super::*;
     use crate::ass::event::{Event, EventKind};
-    use crate::config::schema::UnfuckCrConfig;
+    use crate::config::schema::{GeneralConfig, RuleList, UnfuckConfig};
 
     fn doc_with(style: &str, text: &str) -> Document {
         let mut doc = Document::default();
@@ -161,7 +175,11 @@ mod tests {
     #[test]
     fn italics_style_gets_i1_and_default_style() {
         let mut doc = doc_with("Italics", "hello");
-        let stats = apply(&mut doc, &UnfuckCrConfig::default());
+        let stats = apply(
+            &mut doc,
+            &GeneralConfig::default(),
+            &UnfuckConfig::default(),
+        );
         assert_eq!(text_of(&doc), r"{\i1}hello");
         assert_eq!(style_of(&doc), "Default");
         assert_eq!(stats.tagged, 1);
@@ -171,7 +189,11 @@ mod tests {
     #[test]
     fn top_style_gets_an8() {
         let mut doc = doc_with("Top", "hi");
-        apply(&mut doc, &UnfuckCrConfig::default());
+        apply(
+            &mut doc,
+            &GeneralConfig::default(),
+            &UnfuckConfig::default(),
+        );
         assert_eq!(text_of(&doc), r"{\an8}hi");
         assert_eq!(style_of(&doc), "Default");
     }
@@ -179,14 +201,22 @@ mod tests {
     #[test]
     fn style_matching_both_tags_orders_i1_before_an8() {
         let mut doc = doc_with("TopInternal", "hi");
-        apply(&mut doc, &UnfuckCrConfig::default());
+        apply(
+            &mut doc,
+            &GeneralConfig::default(),
+            &UnfuckConfig::default(),
+        );
         assert_eq!(text_of(&doc), r"{\i1\an8}hi");
     }
 
     #[test]
     fn custom_replacement_short_circuits() {
         let mut doc = doc_with("TopLeft", "hi");
-        let stats = apply(&mut doc, &UnfuckCrConfig::default());
+        let stats = apply(
+            &mut doc,
+            &GeneralConfig::default(),
+            &UnfuckConfig::default(),
+        );
         assert_eq!(text_of(&doc), r"{\an7}hi");
         assert_eq!(style_of(&doc), "Default");
         let event = &doc.events()[0];
@@ -199,26 +229,34 @@ mod tests {
     #[test]
     fn flashback_is_kept_by_default() {
         let mut doc = doc_with("SignFlashback", "hi");
-        apply(&mut doc, &UnfuckCrConfig::default());
+        apply(
+            &mut doc,
+            &GeneralConfig::default(),
+            &UnfuckConfig::default(),
+        );
         assert_eq!(style_of(&doc), "Flashback");
         assert_eq!(text_of(&doc), "hi");
     }
 
     #[test]
     fn flashback_can_be_converted() {
-        let config = UnfuckCrConfig {
+        let general = GeneralConfig {
             keep_flashback: false,
-            ..UnfuckCrConfig::default()
+            ..GeneralConfig::default()
         };
         let mut doc = doc_with("Flashback", "hi");
-        apply(&mut doc, &config);
+        apply(&mut doc, &general, &UnfuckConfig::default());
         assert_eq!(style_of(&doc), "Default");
     }
 
     #[test]
     fn dialogue_styles_are_converted_to_default() {
         let mut doc = doc_with("Main", "hi");
-        apply(&mut doc, &UnfuckCrConfig::default());
+        apply(
+            &mut doc,
+            &GeneralConfig::default(),
+            &UnfuckConfig::default(),
+        );
         assert_eq!(style_of(&doc), "Default");
         assert_eq!(text_of(&doc), "hi");
     }
@@ -226,7 +264,11 @@ mod tests {
     #[test]
     fn unknown_styles_are_left_alone() {
         let mut doc = doc_with("Signs", "hi");
-        let stats = apply(&mut doc, &UnfuckCrConfig::default());
+        let stats = apply(
+            &mut doc,
+            &GeneralConfig::default(),
+            &UnfuckConfig::default(),
+        );
         assert_eq!(style_of(&doc), "Signs");
         assert_eq!(text_of(&doc), "hi");
         assert_eq!(stats.restyled, 0);
@@ -234,39 +276,65 @@ mod tests {
 
     #[test]
     fn alt_styles_route_to_alt_style() {
-        let config = UnfuckCrConfig {
-            alt_styles: Some(vec!["overlap".to_string()]),
-            ..UnfuckCrConfig::default()
+        let config = UnfuckConfig {
+            alt_styles: RuleList {
+                enabled: true,
+                names: vec!["overlap".to_string()],
+            },
+            ..UnfuckConfig::default()
         };
         let mut doc = doc_with("OverlapMain", "hi");
-        apply(&mut doc, &config);
+        apply(&mut doc, &GeneralConfig::default(), &config);
         assert_eq!(style_of(&doc), "Alt");
     }
 
     #[test]
-    fn empty_lists_disable_the_conversion() {
-        let config = UnfuckCrConfig {
-            italics_styles: Some(Vec::new()),
-            top_styles: Some(Vec::new()),
-            dialogue_styles: Some(Vec::new()),
+    fn disabled_categories_do_nothing() {
+        let config = UnfuckConfig {
+            italics_styles: RuleList {
+                enabled: true,
+                names: Vec::new(),
+            },
+            top_styles: RuleList {
+                enabled: true,
+                names: Vec::new(),
+            },
+            dialogue_styles: RuleList {
+                enabled: true,
+                names: Vec::new(),
+            },
             replacements: Some(Vec::new()),
-            ..UnfuckCrConfig::default()
+            ..UnfuckConfig::default()
         };
         let mut doc = doc_with("Italics", "hi");
-        let stats = apply(&mut doc, &config);
+        let stats = apply(&mut doc, &GeneralConfig::default(), &config);
         assert_eq!(style_of(&doc), "Italics");
         assert_eq!(text_of(&doc), "hi");
         assert_eq!(stats.restyled, 0);
     }
 
     #[test]
+    fn disabled_master_switch_is_a_no_op() {
+        let config = UnfuckConfig {
+            enabled: false,
+            ..UnfuckConfig::default()
+        };
+        let mut doc = doc_with("Italics", "hi");
+        let stats = apply(&mut doc, &GeneralConfig::default(), &config);
+        assert_eq!(style_of(&doc), "Italics");
+        assert_eq!(text_of(&doc), "hi");
+        assert_eq!(stats.restyled, 0);
+        assert_eq!(stats.tagged, 0);
+    }
+
+    #[test]
     fn exact_names_disable_substring_matching() {
-        let config = UnfuckCrConfig {
+        let general = GeneralConfig {
             exact_names: true,
-            ..UnfuckCrConfig::default()
+            ..GeneralConfig::default()
         };
         let mut doc = doc_with("MainTop", "hi");
-        apply(&mut doc, &config);
+        apply(&mut doc, &general, &UnfuckConfig::default());
         assert_eq!(style_of(&doc), "MainTop");
         assert_eq!(text_of(&doc), "hi");
     }

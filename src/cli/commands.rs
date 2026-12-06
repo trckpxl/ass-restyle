@@ -1,28 +1,12 @@
 //! Implementation of the CLI commands.
 
+use super::ProcessArgs;
 use crate::ass::document::{SectionKind, StyleLine};
 use crate::config::loader::{self, ConfigPaths, ConfigSource, LoadedConfig};
 use crate::config::validation::{self, KNOWN_OPERATIONS};
 use crate::error::{Error, Result};
-use crate::operations::{cleanup, restyle, unfuck_cr};
+use crate::operations::{cleanup, restyle, unfuck};
 use std::path::{Path, PathBuf};
-
-/// Arguments of the `process` command.
-#[derive(Debug)]
-pub struct ProcessArgs {
-    pub input: PathBuf,
-    pub output: Option<PathBuf>,
-    pub preset: Option<String>,
-    pub unfuck_cr: bool,
-    pub operation: Option<Vec<String>>,
-    pub config: Option<PathBuf>,
-    pub styles: Option<PathBuf>,
-    pub in_place: bool,
-    pub backup: bool,
-    pub force: bool,
-    pub quiet: bool,
-    pub verbose: bool,
-}
 
 /// Prints an error and returns the exit code.
 fn fail(error: Error) -> i32 {
@@ -30,17 +14,17 @@ fn fail(error: Error) -> i32 {
     1
 }
 
-/// Runs `process`.
-pub fn process(args: ProcessArgs) -> i32 {
-    match process_inner(&args) {
+/// Runs `process` (the implicit `restyle <input>` form resolves here too).
+pub fn process(input: PathBuf, args: ProcessArgs) -> i32 {
+    match process_inner(&input, &args) {
         Ok(()) => 0,
         Err(error) => fail(error),
     }
 }
 
-fn process_inner(args: &ProcessArgs) -> Result<()> {
+fn process_inner(input: &Path, args: &ProcessArgs) -> Result<()> {
     let loaded = loader::load(args.config.as_deref(), args.styles.as_deref())?;
-    let presets = loader::effective_presets(&loaded.styles);
+    let presets = loader::effective_presets(&loaded.styles)?;
     let preset_name = args
         .preset
         .as_deref()
@@ -60,18 +44,25 @@ fn process_inner(args: &ProcessArgs) -> Result<()> {
         eprintln!("operations: {}", operations.join(", "));
     }
 
-    let text = read_utf8(&args.input)?;
+    let text = read_utf8(input)?;
     let mut doc = crate::ass::parse(&text)?;
 
     for operation in &operations {
         match operation.as_str() {
-            "unfuck-cr" => {
-                let stats = unfuck_cr::apply(&mut doc, &loaded.restyle.unfuck_cr);
-                if args.verbose && !args.quiet {
-                    eprintln!(
-                        "unfuck-cr: {} lines restyled ({} tagged, {} replaced)",
-                        stats.restyled, stats.tagged, stats.replaced
-                    );
+            "unfuck" => {
+                if !loaded.restyle.unfuck.enabled {
+                    if args.verbose && !args.quiet {
+                        eprintln!("unfuck: disabled in the configuration, skipped");
+                    }
+                } else {
+                    let stats =
+                        unfuck::apply(&mut doc, &loaded.restyle.general, &loaded.restyle.unfuck);
+                    if args.verbose && !args.quiet {
+                        eprintln!(
+                            "unfuck: {} lines restyled ({} tagged, {} replaced)",
+                            stats.restyled, stats.tagged, stats.replaced
+                        );
+                    }
                 }
             }
             "restyle" => {
@@ -107,18 +98,18 @@ fn process_inner(args: &ProcessArgs) -> Result<()> {
         }
     }
 
-    let output = resolve_output(args)?;
-    guard_overwrite(args, &output)?;
+    let output = resolve_output(input, args)?;
+    guard_overwrite(input, args, &output)?;
 
     if args.backup {
-        let backup_path = backup_path(&args.input);
+        let backup_path = backup_path(input);
         if backup_path.exists() && !args.force {
             return Err(Error::msg(format!(
                 "backup file already exists: {} (use --force to overwrite)",
                 backup_path.display()
             )));
         }
-        std::fs::copy(&args.input, &backup_path).map_err(|source| Error::Write {
+        std::fs::copy(input, &backup_path).map_err(|source| Error::Write {
             path: backup_path.clone(),
             source,
         })?;
@@ -156,8 +147,8 @@ fn resolve_operations(args: &ProcessArgs, loaded: &LoadedConfig) -> Result<Vec<S
         Some(list) => list.iter().map(|op| op.to_lowercase()).collect(),
         None => loaded.restyle.process.operations.clone(),
     };
-    if args.unfuck_cr && !operations.iter().any(|op| op == "unfuck-cr") {
-        operations.insert(0, "unfuck-cr".to_string());
+    if args.unfuck && !operations.iter().any(|op| op == "unfuck") {
+        operations.insert(0, "unfuck".to_string());
     }
     for operation in &operations {
         if !KNOWN_OPERATIONS.contains(&operation.as_str()) {
@@ -183,25 +174,25 @@ fn default_output(input: &Path) -> PathBuf {
     input.with_file_name(name)
 }
 
-fn resolve_output(args: &ProcessArgs) -> Result<PathBuf> {
+fn resolve_output(input: &Path, args: &ProcessArgs) -> Result<PathBuf> {
     if args.in_place {
-        return Ok(args.input.clone());
+        return Ok(input.to_path_buf());
     }
     if let Some(output) = &args.output {
         return Ok(output.clone());
     }
-    Ok(default_output(&args.input))
+    Ok(default_output(input))
 }
 
 /// Refuses to clobber files unexpectedly.
-fn guard_overwrite(args: &ProcessArgs, output: &Path) -> Result<()> {
-    if output == args.input && !args.in_place && !args.force {
+fn guard_overwrite(input: &Path, args: &ProcessArgs, output: &Path) -> Result<()> {
+    if output == input && !args.in_place && !args.force {
         return Err(Error::msg(format!(
             "refusing to overwrite the input file '{}' (use --in-place or --force)",
-            args.input.display()
+            input.display()
         )));
     }
-    if output.exists() && output != args.input && !args.force {
+    if output.exists() && output != input && !args.force {
         return Err(Error::msg(format!(
             "output file already exists: {} (use --force to overwrite)",
             output.display()
@@ -238,7 +229,7 @@ pub fn presets(config: Option<PathBuf>, styles: Option<PathBuf>, verbose: bool) 
 
 fn presets_inner(config: Option<PathBuf>, styles: Option<PathBuf>, verbose: bool) -> Result<()> {
     let loaded = loader::load(config.as_deref(), styles.as_deref())?;
-    let presets = loader::effective_presets(&loaded.styles);
+    let presets = loader::effective_presets(&loaded.styles)?;
 
     match (&loaded.restyle_source, &loaded.styles_source) {
         (ConfigSource::File(path), _) | (_, ConfigSource::File(path)) => {

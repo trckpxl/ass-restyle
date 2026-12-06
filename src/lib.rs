@@ -1,7 +1,7 @@
 //! restyle: a standalone, cross-platform subtitle restyling tool.
 //!
 //! It faithfully ports the subtitle styling functionality of the Python
-//! library `muxtools` (style presets, `restyle`, `unfuck_cr`,
+//! library `muxtools` (style presets, `restyle`, `unfuck`,
 //! `clean_styles`, resizing) to pure Rust with no runtime dependencies
 //! beyond the standard library.
 

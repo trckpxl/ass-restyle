@@ -26,7 +26,7 @@ restyle/
 │   │   └── fmt.rs        # Python-compatible number formatting
 │   ├── operations/
 │   │   ├── mod.rs        # shared name matching
-│   │   ├── unfuck_cr.rs  # unfuck_cr()
+│   │   ├── unfuck.rs     # unfuck()
 │   │   ├── restyle.rs    # restyle()
 │   │   ├── cleanup.rs    # clean_styles()
 │   │   └── replacements.rs # the default CCC replacement table
@@ -36,12 +36,14 @@ restyle/
 │   └── config/
 │       ├── mod.rs
 │       ├── schema.rs     # serde structs + reference defaults
+│       ├── inherit.rs    # style inheritance resolver (extends chains)
 │       ├── loader.rs     # path resolution, parsing, default TOML generation, preset merge
 │       └── validation.rs # semantic validation + KNOWN_OPERATIONS
 └── tests/
     ├── fixtures/         # upstream input/output pairs (WTFPL)
     ├── compat.rs         # mirrors muxtools/tests/test_sub_restyling.py
     ├── cli.rs            # end-to-end binary tests
+    ├── config.rs         # shipped config files == generated defaults
     └── output_policy.rs  # LF / no-BOM enforcement
 ```
 
@@ -50,12 +52,16 @@ restyle/
 ```
 CLI args ──► cli::run()
                  │
+                 ├─► (no subcommand) input present   implicit `process`
+                 │
                  ├─► config::loader::load()          restyle.toml + styles.toml
-                 │        └─► effective_presets()    built-ins merged with config
+                 │        └─► effective_presets()    built-ins merged with config,
+                 │             (Result)              configured presets resolved
+                 │                                   through inherit.rs
                  │
                  ├─► ass::parse(text)                Document
                  │
-                 ├─► for op in operations:           unfuck-cr | restyle | clean
+                 ├─► for op in operations:           unfuck | restyle | clean
                  │        └─► operations::*
                  │
                  └─► ass::writer::write_file(doc)    UTF-8, no BOM, LF
@@ -67,12 +73,18 @@ CLI args ──► cli::run()
    `./config/*.toml`, else the built-in defaults),
 2. the preset (`--preset`, else `[process].preset`),
 3. the operation list (`--operation`, else `[process].operations`,
-   with `--unfuck-cr` prepended if needed),
+   with `--unfuck` prepended if needed),
 4. the output path (`-o`, else `--in-place`, else
    `<stem>_restyled<ext>`),
 
 and only then performs the overwrite guards, the optional backup, and
 the write.
+
+The CLI itself is `Cli { command, input, process }`: a management
+subcommand wins over the positional input, an input file combined with
+a subcommand is an explicit error, and neither input nor subcommand is
+an error (exit code 1). `restyle <input>` and
+`restyle process <input>` build the same `ProcessArgs`.
 
 ## The document model
 
@@ -121,12 +133,14 @@ relative position of `;` comments inside the style and event sections.
 All three operations take `&mut Document` plus configuration, and
 return small statistics structs for `--verbose` output.
 
-### `unfuck_cr` (`operations/unfuck_cr.rs`)
+### `unfuck` (`operations/unfuck.rs`)
 
-Runs over **every** event, Comment events included (matching the
-reference). Per event, in order:
+Nothing happens at all when `[unfuck].enabled` is `false` (the gate
+lives inside `apply`; a verbose run reports the skip). Otherwise the
+operation runs over **every** event, Comment events included (matching
+the reference). Per event, in order:
 
-1. **Custom replacement** — the first entry of `[unfuck_cr].replacements`
+1. **Custom replacement** — the first entry of `[unfuck].replacements`
    whose `name` matches the style wins, short-circuits everything else:
    style → `get_default(allow_default=True)`, tags prepended, optional
    margin overrides applied.
@@ -137,12 +151,12 @@ reference). Per event, in order:
 3. **`get_default(allow_default=False)`** — keeps unknown styles
    untouched, converts recognised ones.
 4. **Dialogue styles** — a style matching `dialogue_styles` becomes
-   `default_style`.
+   `general.default_style`.
 
 `get_default` implements the reference's inner helper: an `alt_styles`
-match routes to `alt_style` and marks the style non-default; a style
-whose name contains `flashback` (case-insensitive) becomes the literal
-`Flashback` when `keep_flashback`, otherwise the placeholder; a
+match routes to `general.alt_style` and marks the style non-default; a
+style whose name contains `flashback` (case-insensitive) becomes the
+literal `Flashback` when `keep_flashback`, otherwise the placeholder; a
 non-default style always converts, a default style only converts when
 `allow_default` is true.
 
@@ -183,22 +197,35 @@ shadow are rounded to one decimal. `presets::resize_preset` on the
 `config/schema.rs` defines the serde structs; `config/loader.rs`
 resolves paths, parses, checks `version`, merges configured presets
 over the built-ins (case-insensitive by name) and generates the
-default TOML texts; `config/validation.rs` performs the semantic
-checks (known operations, non-empty names, parseable colours,
-duplicate detection).
+default TOML texts; `config/inherit.rs` resolves the `extends` chains
+of the configured presets (missing parents and cycles are errors, the
+result is always a complete style); `config/validation.rs` performs
+the semantic checks (known operations, non-empty names, parseable
+colours, duplicate detection, `extends` existence and cycles).
 
 The default TOML texts are written out as literal strings with
 comments rather than serialised, so they double as documentation. A
-test parses them back and compares against `Default::default()`, so
-the two can never drift apart.
+test parses them back and compares against `Default::default()` (and
+the built-in presets), so the two can never drift apart.
 
-`Option<Vec<_>>` is used for every list that has a meaningful
-"missing" state, which is what makes **missing ≠ empty** work:
+`restyle.toml` separates concerns: `[general]` holds the style names
+and matching rules, `[process]` the run defaults, `[unfuck]` the rule
+categories (`enabled`, `replacements`, and the four
+`{ enabled, names }` sub-tables), `[restyle]` the restyle options.
+
+`styles.toml` is an ordered map of `[presets.<name>.<Style>]` tables
+plus an optional `[shared]` map; the ordered-map serde helpers keep
+declaration order (`toml` runs with `preserve_order`).
+
+Two patterns make **missing ≠ empty** work:
 
 | | Meaning |
 | --- | --- |
-| key absent | use the reference default |
-| `key = []` | the feature is disabled |
+| key/table absent | use the reference default |
+| present with `[]` (or `names = []`) | the feature matches nothing |
+
+`replacements` stays an `Option<Vec<_>>` for the same reason: absent
+means the Crunchyroll defaults, `[]` means no replacements.
 
 ## Error handling
 
@@ -214,14 +241,18 @@ code `1`; clap handles usage errors itself.
    values, complimenting colours, each operation's precedence rules).
 2. **`tests/compat.rs`** replicates the upstream
    `test_sub_restyling.py` methodology: process the input fixture with
-   `unfuck_cr()` + `restyle(gandhi)`, then compare style names and
+   the unfuck routine + `restyle(gandhi)`, then compare style names and
    event `(style, text)` pairs against the stored output fixture —
    in order, with a strict length check. Byte equality is deliberately
    not used because the fixtures carry a BOM and CRLF.
 3. **`tests/cli.rs`** runs the real binary in an isolated temp working
-   directory: help/version, presets, config init/validate/path,
-   overwrite guards, `--in-place`/`--backup`, operation selection,
-   quiet mode, and reference parity of `process`.
-4. **`tests/output_policy.rs`** asserts UTF-8/no-BOM/LF/single-trailing
+   directory: help/version, presets (`--list`), config
+   init/validate/path, the implicit and explicit `process` forms, the
+   input/subcommand ambiguity guard, overwrite guards,
+   `--in-place`/`--backup`, operation selection, quiet mode, stream
+   output policy, and reference parity.
+4. **`tests/config.rs`** pins the shipped `config/*.toml` files to the
+   generated defaults and to the built-in presets.
+5. **`tests/output_policy.rs`** asserts UTF-8/no-BOM/LF/single-trailing
    newline on every produced text file, including the docs and the
    `.gitattributes` rule itself.

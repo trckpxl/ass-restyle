@@ -1,837 +1,202 @@
 # restyle style presets - documentation: docs/configuration.md
-# Each preset lists every style explicitly; unset style fields fall back
-# to the preset base style. Presets listed here override built-in presets
-# with the same name (case-insensitive); other built-ins stay available.
+# Each preset is a table of styles: [presets.<name>.<Style>].
+# A style may declare extends = "<Parent>" to inherit every property it
+# does not override; a style without extends starts from the preset base
+# style. Configured presets override built-in presets with the same name
+# (case-insensitive); other built-ins stay available.
 version = 1
 
-[[preset]]
-name = "gandhi"
+[presets.gandhi]
 description = "A GandhiSans-Bold preset, commonly used by GJM and MTBB. https://www.fontsquirrel.com/fonts/gandhi-sans"
 
-[[preset.style]]
-name = "Default"
+[presets.gandhi.Default]
 fontname = "Gandhi Sans"
 fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
-outline_color = "&H00000000"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
 outline = 3.6
 shadow = 1.5
-alignment = 2
 margin_l = 180
 margin_r = 180
 margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Overlap"
-fontname = "Gandhi Sans"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.gandhi.Overlap]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Alt"
-fontname = "Gandhi Sans"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.gandhi.Alt]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Flashback"
-fontname = "Gandhi Sans"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.gandhi.Flashback]
+extends = "Default"
 outline_color = "&H00013E12"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset]]
-name = "cabin"
+[presets.cabin]
 description = "Cabin preset. https://fonts.google.com/specimen/Cabin"
 
-[[preset.style]]
-name = "Default"
+[presets.cabin.Default]
 fontname = "Cabin"
 fontsize = 85.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
-outline_color = "&H00000000"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
 outline = 3.2
 shadow = 1.5
-alignment = 2
 margin_l = 180
 margin_r = 180
 margin_v = 50
-encoding = 1
 
-[[preset.style]]
-name = "Overlap"
-fontname = "Cabin"
-fontsize = 85.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.cabin.Overlap]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 50
-encoding = 1
 
-[[preset.style]]
-name = "Alt"
-fontname = "Cabin"
-fontsize = 85.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.cabin.Alt]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 50
-encoding = 1
 
-[[preset.style]]
-name = "Flashback"
-fontname = "Cabin"
-fontsize = 85.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.cabin.Flashback]
+extends = "Default"
 outline_color = "&H00013E12"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 50
-encoding = 1
 
-[[preset]]
-name = "cabin_f"
+[presets.cabin_f]
 description = "A custom Cabin variant with adjusted font size and margins (by RaptoR)."
 
-[[preset.style]]
-name = "Default"
+[presets.cabin_f.Default]
 fontname = "Cabin F"
 fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
-outline_color = "&H00000000"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
 outline = 3.2
 shadow = 1.5
-alignment = 2
 margin_l = 180
 margin_r = 180
 margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Overlap"
-fontname = "Cabin F"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.cabin_f.Overlap]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Alt"
-fontname = "Cabin F"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.cabin_f.Alt]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Flashback"
-fontname = "Cabin F"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.cabin_f.Flashback]
+extends = "Default"
 outline_color = "&H00013E12"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset]]
-name = "lato"
+[presets.lato]
 description = "Lato preset. https://fonts.google.com/specimen/Lato"
 
-[[preset.style]]
-name = "Default"
+[presets.lato.Default]
 fontname = "Lato"
 fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
-outline_color = "&H00000000"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
 outline = 3.2
 shadow = 1.5
-alignment = 2
 margin_l = 180
 margin_r = 180
 margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Overlap"
-fontname = "Lato"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.lato.Overlap]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Alt"
-fontname = "Lato"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.lato.Alt]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Flashback"
-fontname = "Lato"
-fontsize = 75.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.lato.Flashback]
+extends = "Default"
 outline_color = "&H00013E12"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.2
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset]]
-name = "merriweather"
+[presets.merriweather]
 description = "Merriweather preset. https://fonts.google.com/specimen/Merriweather"
 
-[[preset.style]]
-name = "Default"
+[presets.merriweather.Default]
 fontname = "Merriweather"
 fontsize = 78.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
-outline_color = "&H00000000"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
 outline = 3.3
 shadow = 1.5
-alignment = 2
 margin_l = 180
 margin_r = 180
 margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Overlap"
-fontname = "Merriweather"
-fontsize = 78.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.merriweather.Overlap]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.3
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Alt"
-fontname = "Merriweather"
-fontsize = 78.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.merriweather.Alt]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.3
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Flashback"
-fontname = "Merriweather"
-fontsize = 78.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.merriweather.Flashback]
+extends = "Default"
 outline_color = "&H00013E12"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.3
-shadow = 1.5
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset]]
-name = "amazon_ember"
+[presets.amazon_ember]
 description = "Amazon Ember preset. https://developer.amazon.com/en-US/alexa/branding"
 
-[[preset.style]]
-name = "Default"
+[presets.amazon_ember.Default]
 fontname = "Amazon Ember"
 fontsize = 78.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
-outline_color = "&H00000000"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
 outline = 3.5
 shadow = 1.3
-alignment = 2
 margin_l = 180
 margin_r = 180
 margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Overlap"
-fontname = "Amazon Ember"
-fontsize = 78.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.amazon_ember.Overlap]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.5
-shadow = 1.3
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Alt"
-fontname = "Amazon Ember"
-fontsize = 78.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.amazon_ember.Alt]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.5
-shadow = 1.3
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset.style]]
-name = "Flashback"
-fontname = "Amazon Ember"
-fontsize = 78.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.amazon_ember.Flashback]
+extends = "Default"
 outline_color = "&H00013E12"
-back_color = "&HA0000000"
-bold = true
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.5
-shadow = 1.3
-alignment = 2
-margin_l = 180
-margin_r = 180
-margin_v = 55
-encoding = 1
 
-[[preset]]
-name = "ltf"
+[presets.ltf]
 description = "LinotypeFinnegan Medium preset, commonly used by Commie and Kaleido."
 
-[[preset.style]]
-name = "Default"
+[presets.ltf.Default]
 fontname = "LTFinnegan Medium"
 fontsize = 72.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
-outline_color = "&H00000000"
-back_color = "&HA0000000"
 bold = false
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
 outline = 3.6
 shadow = 1.5
-alignment = 2
 margin_l = 185
 margin_r = 185
 margin_v = 60
-encoding = 1
 
-[[preset.style]]
-name = "Overlap"
-fontname = "LTFinnegan Medium"
-fontsize = 72.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.ltf.Overlap]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = false
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 1.5
-alignment = 2
-margin_l = 185
-margin_r = 185
-margin_v = 60
-encoding = 1
 
-[[preset.style]]
-name = "Alt"
-fontname = "LTFinnegan Medium"
-fontsize = 72.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.ltf.Alt]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = false
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 1.5
-alignment = 2
-margin_l = 185
-margin_r = 185
-margin_v = 60
-encoding = 1
 
-[[preset.style]]
-name = "Flashback"
-fontname = "LTFinnegan Medium"
-fontsize = 72.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.ltf.Flashback]
+extends = "Default"
 outline_color = "&H00013E12"
-back_color = "&HA0000000"
-bold = false
-italic = false
-underline = false
-strike_out = false
-scale_x = 100.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 1.5
-alignment = 2
-margin_l = 185
-margin_r = 185
-margin_v = 60
-encoding = 1
 
-[[preset]]
-name = "fira"
+[presets.fira]
 description = "Fira Sans Medium preset. https://fonts.google.com/specimen/Fira+Sans"
 
-[[preset.style]]
-name = "Default"
+[presets.fira.Default]
 fontname = "Fira Sans Medium"
 fontsize = 70.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
-outline_color = "&H00000000"
-back_color = "&HA0000000"
 bold = false
-italic = false
-underline = false
-strike_out = false
 scale_x = 103.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
 outline = 3.6
 shadow = 2.5
-alignment = 2
 margin_l = 185
 margin_r = 185
 margin_v = 56
-encoding = 1
 
-[[preset.style]]
-name = "Overlap"
-fontname = "Fira Sans Medium"
-fontsize = 70.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.fira.Overlap]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = false
-italic = false
-underline = false
-strike_out = false
-scale_x = 103.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 2.5
-alignment = 2
-margin_l = 185
-margin_r = 185
-margin_v = 56
-encoding = 1
 
-[[preset.style]]
-name = "Alt"
-fontname = "Fira Sans Medium"
-fontsize = 70.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.fira.Alt]
+extends = "Default"
 outline_color = "&H00743E15"
-back_color = "&HA0000000"
-bold = false
-italic = false
-underline = false
-strike_out = false
-scale_x = 103.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 2.5
-alignment = 2
-margin_l = 185
-margin_r = 185
-margin_v = 56
-encoding = 1
 
-[[preset.style]]
-name = "Flashback"
-fontname = "Fira Sans Medium"
-fontsize = 70.0
-primary_color = "&H00FFFFFF"
-secondary_color = "&H000000FF"
+[presets.fira.Flashback]
+extends = "Default"
 outline_color = "&H00013E12"
-back_color = "&HA0000000"
-bold = false
-italic = false
-underline = false
-strike_out = false
-scale_x = 103.0
-scale_y = 100.0
-spacing = 0.0
-angle = 0.0
-border_style = 1
-outline = 3.6
-shadow = 2.5
-alignment = 2
-margin_l = 185
-margin_r = 185
-margin_v = 56
-encoding = 1

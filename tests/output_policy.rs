@@ -76,9 +76,11 @@ fn docs_and_project_files_obey_the_output_policy() {
         "src/config/loader.rs",
         "src/config/schema.rs",
         "src/config/validation.rs",
+        "src/config/mod.rs",
+        "src/config/inherit.rs",
         "src/operations/mod.rs",
         "src/operations/restyle.rs",
-        "src/operations/unfuck_cr.rs",
+        "src/operations/unfuck.rs",
         "src/operations/cleanup.rs",
         "src/presets/mod.rs",
         "src/presets/defaults.rs",
@@ -158,13 +160,14 @@ fn generated_configs_roundtrip_into_the_defaults() {
     )
     .expect("generated styles.toml parses");
     assert_eq!(
-        styles.preset.len(),
+        styles.presets.0.len(),
         8,
         "all built-in presets are written out"
     );
 
     // The generated presets must be identical to the built-ins.
-    let effective = restyle::config::loader::effective_presets(&styles);
+    let effective =
+        restyle::config::loader::effective_presets(&styles).expect("generated presets resolve");
     for (configured, builtin) in effective
         .iter()
         .zip(restyle::presets::defaults::builtin_presets())

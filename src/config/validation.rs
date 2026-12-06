@@ -1,11 +1,12 @@
 //! Semantic validation of the configuration files.
 
 use crate::config::loader::{effective_presets, parse_restyle, parse_styles, read_config};
-use crate::config::schema::{RestyleConfig, StylesConfig};
+use crate::config::schema::{RestyleConfig, StyleEntry, StyleMap, StylesConfig};
+use std::collections::HashMap;
 use std::path::Path;
 
 /// Operations understood by the `process` command.
-pub const KNOWN_OPERATIONS: [&str; 3] = ["unfuck-cr", "restyle", "clean"];
+pub const KNOWN_OPERATIONS: [&str; 3] = ["unfuck", "restyle", "clean"];
 
 /// Validates both configuration files on disk and returns a list of
 /// problems (an empty list means the configuration is valid).
@@ -24,20 +25,24 @@ pub fn validate_files(
     let styles = load_styles_file(styles_path, styles_required, &mut issues);
 
     if let (Some(restyle), Some(styles)) = (&restyle, &styles) {
-        let presets = effective_presets(styles);
-        if !presets
-            .iter()
-            .any(|p| p.name.eq_ignore_ascii_case(&restyle.process.preset))
-        {
-            issues.push(format!(
-                "process.preset: unknown preset '{}' (available: {})",
-                restyle.process.preset,
-                presets
+        match effective_presets(styles) {
+            Ok(presets) => {
+                if !presets
                     .iter()
-                    .map(|p| p.name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ));
+                    .any(|p| p.name.eq_ignore_ascii_case(&restyle.process.preset))
+                {
+                    issues.push(format!(
+                        "process.preset: unknown preset '{}' (available: {})",
+                        restyle.process.preset,
+                        presets
+                            .iter()
+                            .map(|p| p.name.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ));
+                }
+            }
+            Err(error) => issues.push(error.to_string()),
         }
     }
 
@@ -108,37 +113,41 @@ pub fn validate_restyle(config: &RestyleConfig) -> Vec<String> {
         }
     }
 
-    let unfuck = &config.unfuck_cr;
-    if unfuck.default_style.is_empty() {
-        issues.push("unfuck_cr.default_style: must not be empty".to_string());
+    if config.general.default_style.is_empty() {
+        issues.push("general.default_style: must not be empty".to_string());
     }
-    if unfuck.alt_styles.is_some() && unfuck.alt_style.is_empty() {
-        issues.push("unfuck_cr.alt_style: must not be empty when alt_styles is set".to_string());
+    if config.unfuck.alt_styles.enabled
+        && !config.unfuck.alt_styles.names.is_empty()
+        && config.general.alt_style.is_empty()
+    {
+        issues.push(
+            "general.alt_style: must not be empty when unfuck.alt_styles has names".to_string(),
+        );
     }
-    for (key, list) in [
-        ("dialogue_styles", unfuck.dialogue_styles.as_deref()),
-        ("top_styles", unfuck.top_styles.as_deref()),
-        ("italics_styles", unfuck.italics_styles.as_deref()),
-        ("alt_styles", unfuck.alt_styles.as_deref()),
+
+    for (key, rules) in [
+        ("dialogue_styles", &config.unfuck.dialogue_styles),
+        ("top_styles", &config.unfuck.top_styles),
+        ("italics_styles", &config.unfuck.italics_styles),
+        ("alt_styles", &config.unfuck.alt_styles),
     ] {
-        if let Some(list) = list {
-            for entry in list {
-                if entry.is_empty() {
-                    issues.push(format!("unfuck_cr.{key}: entries must not be empty (an empty entry matches every style)"));
-                }
+        for entry in &rules.names {
+            if entry.is_empty() {
+                issues.push(format!("unfuck.{key}.names: entries must not be empty (an empty entry matches every style)"));
             }
         }
     }
-    if let Some(replacements) = &unfuck.replacements {
+
+    if let Some(replacements) = &config.unfuck.replacements {
         for (index, replacement) in replacements.iter().enumerate() {
             if replacement.name.is_empty() {
                 issues.push(format!(
-                    "unfuck_cr.replacements[{index}]: name must not be empty"
+                    "unfuck.replacements[{index}]: name must not be empty"
                 ));
             }
             if replacement.tags.is_empty() {
                 issues.push(format!(
-                    "unfuck_cr.replacements[{index}]: tags must not be empty (use replacements = [] to disable)"
+                    "unfuck.replacements[{index}]: tags must not be empty (use replacements = [] to disable)"
                 ));
             }
         }
@@ -147,14 +156,36 @@ pub fn validate_restyle(config: &RestyleConfig) -> Vec<String> {
     issues
 }
 
-/// Validates the semantics of `styles.toml`.
+/// Validates the semantics of `styles.toml`: names, colors and the
+/// style inheritance graph (`extends`).
 pub fn validate_styles(config: &StylesConfig) -> Vec<String> {
     let mut issues = Vec::new();
-    let mut seen_names: Vec<&str> = Vec::new();
 
-    for preset in &config.preset {
+    // [shared] definitions.
+    let mut seen_shared: Vec<&str> = Vec::new();
+    for (name, entry) in &config.shared.0 {
+        if name.trim().is_empty() {
+            issues.push("shared: style name must not be empty".to_string());
+            continue;
+        }
+        if seen_shared
+            .iter()
+            .any(|seen| seen.eq_ignore_ascii_case(name))
+        {
+            issues.push(format!(
+                "shared: duplicate style name '{name}' (names are case-insensitive)"
+            ));
+        }
+        seen_shared.push(name);
+        issues.extend(color_issues(&format!("shared style '{name}'"), entry));
+    }
+    issues.extend(shared_inheritance_issues(&config.shared));
+
+    // The configured presets.
+    let mut seen_names: Vec<&str> = Vec::new();
+    for preset in &config.presets.0 {
         if preset.name.trim().is_empty() {
-            issues.push("preset: name must not be empty".to_string());
+            issues.push("presets: preset name must not be empty".to_string());
             continue;
         }
         if seen_names
@@ -168,7 +199,7 @@ pub fn validate_styles(config: &StylesConfig) -> Vec<String> {
         }
         seen_names.push(&preset.name);
 
-        if preset.style.is_empty() {
+        if preset.styles.0.is_empty() {
             issues.push(format!(
                 "preset '{}': at least one style must be defined",
                 preset.name
@@ -177,8 +208,8 @@ pub fn validate_styles(config: &StylesConfig) -> Vec<String> {
         }
 
         let mut seen_styles: Vec<&str> = Vec::new();
-        for style in &preset.style {
-            if style.name.trim().is_empty() {
+        for (style_name, entry) in &preset.styles.0 {
+            if style_name.trim().is_empty() {
                 issues.push(format!(
                     "preset '{}': style name must not be empty",
                     preset.name
@@ -186,33 +217,146 @@ pub fn validate_styles(config: &StylesConfig) -> Vec<String> {
             }
             if seen_styles
                 .iter()
-                .any(|name| name.eq_ignore_ascii_case(&style.name))
+                .any(|name| name.eq_ignore_ascii_case(style_name))
             {
                 issues.push(format!(
                     "preset '{}': duplicate style name '{}'",
-                    preset.name, style.name
+                    preset.name, style_name
                 ));
             }
-            seen_styles.push(&style.name);
+            seen_styles.push(style_name);
 
-            for (name, value) in [
-                ("primary_color", style.primary_color.as_deref()),
-                ("secondary_color", style.secondary_color.as_deref()),
-                ("outline_color", style.outline_color.as_deref()),
-                ("back_color", style.back_color.as_deref()),
-            ] {
-                if let Some(value) = value
-                    && let Err(error) = crate::ass::color::Color::parse(value)
-                {
-                    issues.push(format!(
-                        "preset '{}': style '{}' {name}: {error}",
-                        preset.name, style.name
-                    ));
+            let label = format!("preset '{}': style '{}'", preset.name, style_name);
+            issues.extend(color_issues(&label, entry));
+        }
+
+        issues.extend(preset_inheritance_issues(
+            &preset.name,
+            &preset.styles,
+            &config.shared,
+        ));
+    }
+
+    issues
+}
+
+/// Checks the `extends` edges of one preset: every parent must exist
+/// (in the preset or in `[shared]`) and no chain may loop.
+fn preset_inheritance_issues(
+    preset_name: &str,
+    styles: &StyleMap,
+    shared: &StyleMap,
+) -> Vec<String> {
+    let label = |name: &str| format!("preset '{preset_name}': style '{name}'");
+
+    let mut issues = Vec::new();
+    for (name, entry) in &styles.0 {
+        if let Some(parent) = &entry.extends
+            && !styles.contains(parent)
+            && !shared.contains(parent)
+        {
+            issues.push(format!(
+                "{}: unknown parent style '{}'",
+                label(name),
+                parent
+            ));
+        }
+    }
+    // Only edges inside the preset can form a cycle: a chain that
+    // reaches `[shared]` can never come back.
+    issues.extend(cycle_issues(styles, styles, &label));
+    issues
+}
+
+/// Checks the `extends` edges of the `[shared]` definitions.
+fn shared_inheritance_issues(shared: &StyleMap) -> Vec<String> {
+    let label = |name: &str| format!("shared style '{name}'");
+
+    let mut issues = Vec::new();
+    for (name, entry) in &shared.0 {
+        if let Some(parent) = &entry.extends
+            && !shared.contains(parent)
+        {
+            issues.push(format!(
+                "{}: unknown parent style '{}'",
+                label(name),
+                parent
+            ));
+        }
+    }
+    issues.extend(cycle_issues(shared, shared, &label));
+    issues
+}
+
+/// Walks every chain reachable inside `walk` and reports cycles once.
+fn cycle_issues(
+    entries: &StyleMap,
+    walk: &StyleMap,
+    label: &dyn Fn(&str) -> String,
+) -> Vec<String> {
+    let mut issues = Vec::new();
+    // 0/absent = unvisited, 1 = on the current chain, 2 = finished.
+    let mut state: HashMap<String, u8> = HashMap::new();
+
+    for (start, _) in &entries.0 {
+        let mut chain: Vec<String> = Vec::new();
+        let mut current = start.clone();
+        loop {
+            match state.get(&current.to_lowercase()).copied().unwrap_or(0) {
+                2 => break,
+                1 => {
+                    if let Some(offset) = chain
+                        .iter()
+                        .position(|entry| entry.eq_ignore_ascii_case(&current))
+                    {
+                        let mut cycle: Vec<String> = chain[offset..].to_vec();
+                        cycle.push(current.clone());
+                        issues.push(format!(
+                            "{}: circular inheritance: {}",
+                            label(&chain[offset]),
+                            cycle.join(" -> ")
+                        ));
+                    }
+                    break;
                 }
+                _ => {}
             }
+            state.insert(current.to_lowercase(), 1);
+            chain.push(current.clone());
+
+            let parent = walk
+                .get(&current)
+                .and_then(|entry| entry.extends.as_ref())
+                .filter(|parent| walk.contains(parent))
+                .cloned();
+            match parent {
+                Some(parent) => current = parent,
+                None => break,
+            }
+        }
+        for visited in &chain {
+            state.insert(visited.to_lowercase(), 2);
         }
     }
 
+    issues
+}
+
+/// Checks the parseability of every declared color of `entry`.
+fn color_issues(label: &str, entry: &StyleEntry) -> Vec<String> {
+    let mut issues = Vec::new();
+    for (field, value) in [
+        ("primary_color", entry.primary_color.as_deref()),
+        ("secondary_color", entry.secondary_color.as_deref()),
+        ("outline_color", entry.outline_color.as_deref()),
+        ("back_color", entry.back_color.as_deref()),
+    ] {
+        if let Some(value) = value
+            && let Err(error) = crate::ass::color::Color::parse(value)
+        {
+            issues.push(format!("{label}: {field}: {error}"));
+        }
+    }
     issues
 }
 
@@ -256,8 +400,11 @@ mod tests {
     #[test]
     fn duplicate_presets_and_bad_colors_are_reported() {
         let text = "version = 1\n\
-             [[preset]]\nname = \"x\"\n[[preset.style]]\nname = \"Default\"\n\
-             [[preset]]\nname = \"X\"\n[[preset.style]]\nname = \"Default\"\nprimary_color = \"nope\"\n";
+             [presets.x]\n\
+             [presets.x.Default]\n\
+             [presets.X]\n\
+             [presets.X.Default]\n\
+             primary_color = \"nope\"\n";
         let styles = parse_styles(text, None).unwrap();
         let issues = validate_styles(&styles);
         assert!(
@@ -266,6 +413,66 @@ mod tests {
         );
         assert!(
             issues.iter().any(|i| i.contains("primary_color")),
+            "{issues:?}"
+        );
+    }
+
+    #[test]
+    fn unknown_parents_are_reported() {
+        let text = "version = 1\n\
+             [presets.x]\n\
+             [presets.x.Default]\n\
+             fontsize = 64.0\n\
+             [presets.x.Signs]\n\
+             extends = \"Nope\"\n";
+        let styles = parse_styles(text, None).unwrap();
+        let issues = validate_styles(&styles);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert!(
+            issues[0].contains("unknown parent style 'Nope'"),
+            "{issues:?}"
+        );
+        assert!(issues[0].contains("Signs"), "{issues:?}");
+
+        // A parent in [shared] resolves.
+        let text = "version = 1\n\
+             [shared.Base]\n\
+             fontsize = 64.0\n\
+             [presets.x.Default]\n\
+             extends = \"Base\"\n";
+        let styles = parse_styles(text, None).unwrap();
+        assert!(validate_styles(&styles).is_empty());
+    }
+
+    #[test]
+    fn circular_chains_are_reported_once() {
+        let text = "version = 1\n\
+             [presets.x]\n\
+             [presets.x.A]\n\
+             extends = \"B\"\n\
+             [presets.x.B]\n\
+             extends = \"A\"\n";
+        let styles = parse_styles(text, None).unwrap();
+        let issues = validate_styles(&styles);
+        let cycles: Vec<&String> = issues
+            .iter()
+            .filter(|issue| issue.contains("circular inheritance"))
+            .collect();
+        assert_eq!(cycles.len(), 1, "{issues:?}");
+        assert!(cycles[0].contains("A -> B -> A"), "{issues:?}");
+
+        // A shared cycle is reported too.
+        let text = "version = 1\n\
+             [shared.A]\n\
+             extends = \"B\"\n\
+             [shared.B]\n\
+             extends = \"A\"\n";
+        let styles = parse_styles(text, None).unwrap();
+        let issues = validate_styles(&styles);
+        assert!(
+            issues
+                .iter()
+                .any(|issue| issue.contains("circular inheritance")),
             "{issues:?}"
         );
     }

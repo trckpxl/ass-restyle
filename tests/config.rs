@@ -35,7 +35,7 @@ fn shipped_configs_are_present_and_validate() {
     assert!(issues.is_empty(), "styles.toml issues: {issues:?}");
 
     // The shipped preset must exist (the configured one references it).
-    let presets = loader::effective_presets(&styles_config);
+    let presets = loader::effective_presets(&styles_config).expect("presets resolve");
     assert!(
         loader::find_preset(&presets, &restyle_config.process.preset).is_some(),
         "process.preset '{}' must resolve",
@@ -78,7 +78,7 @@ fn shipped_configs_roundtrip_into_the_builtins() {
         None,
     )
     .unwrap();
-    let effective = loader::effective_presets(&styles);
+    let effective = loader::effective_presets(&styles).expect("presets resolve");
     assert_eq!(effective.len(), 8);
     for (configured, builtin) in effective
         .iter()

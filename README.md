@@ -3,8 +3,8 @@
 A standalone, cross-platform CLI that ports the subtitle styling
 functionality of the Python library
 [muxtools](https://github.com/JustaPenguin/autosub) to pure Rust:
-`restyle()`, `unfuck_cr()`, `clean_styles()`, style presets, resolution
-resizing, and ASS/SSA parsing and writing.
+`restyle()`, the unfuck routine, `clean_styles()`, style presets,
+resolution resizing, and ASS/SSA parsing and writing.
 
 No Python, no FFmpeg, no external executables, no network access at
 runtime — just a single binary and two TOML files.
@@ -17,6 +17,9 @@ runtime — just a single binary and two TOML files.
 - **Fully configurable**: every rule and every preset lives in
   `config/restyle.toml` and `config/styles.toml`
   (see [docs/configuration.md](docs/configuration.md)).
+- **Compact style presets**: styles share their values through
+  `extends = "<Parent>"` inheritance, so a preset spells each
+  complementary style out once instead of four times.
 - **Strict output policy**: every text file this tool writes is UTF-8
   without a BOM and uses Unix `LF` line endings only — on every
   platform. Tests enforce this.
@@ -44,13 +47,16 @@ binary.
 restyle presets
 
 # Restyle a file (writes <input>_restyled.ass)
+restyle episode01.ass
+
+# The explicit form does exactly the same
 restyle process episode01.ass
 
 # Use a specific preset, write somewhere specific
-restyle process episode01.ass --preset lato -o out/episode01.ass
+restyle episode01.ass --preset lato -o out/episode01.ass
 
 # Modify the input file in place, keeping a backup
-restyle process episode01.ass --in-place --backup
+restyle episode01.ass --in-place --backup
 
 # Create the configuration files so you can edit them
 restyle config init
@@ -61,22 +67,30 @@ restyle config validate
 
 | Command | Purpose |
 | --- | --- |
-| `restyle process <INPUT>` | Run the configured operations on a subtitle file. |
-| `restyle presets` | List the available style presets (`-v` for details). |
+| `restyle <INPUT>` | Run the configured operations on a subtitle file. Same as `restyle process <INPUT>`. |
+| `restyle process <INPUT>` | The explicit form of the same thing. |
+| `restyle presets` | List the available style presets (`-v` / `--list` for details). |
 | `restyle config init` | Write the default `config/restyle.toml` and `config/styles.toml`. |
 | `restyle config validate` | Validate the configuration files. |
 | `restyle config path` | Print where the configuration files are looked up. |
 | `restyle info <INPUT>` | Show the resolution, sections, styles and events of a file. |
 | `restyle --help` / `--version` | Usage and version information. |
 
+Management commands (`presets`, `config`, `info`, `process`) always win
+over an input path, so `restyle presets` runs the command even when a
+file named `presets` exists. An input file cannot be combined with a
+subcommand; running `restyle` without any input is an error.
+
 ### `process` options
+
+The same options apply to `restyle <INPUT>` and `restyle process <INPUT>`.
 
 | Option | Meaning |
 | --- | --- |
 | `-o, --output <FILE>` | Output path. Default: `<input>_restyled<ext>` next to the input. |
 | `--preset <NAME>` | Style preset to apply. Default: the preset from the configuration. |
-| `--operation <A,B>` | Comma-separated operations to run, **in order**. Valid names: `unfuck-cr`, `restyle`, `clean`. Replaces the configured list. |
-| `--unfuck-cr` | Ensure `unfuck-cr` runs (prepended if `--operation` did not include it). |
+| `--operation <A,B>` | Comma-separated operations to run, **in order**. Valid names: `unfuck`, `restyle`, `clean`. Replaces the configured list. |
+| `--unfuck` | Ensure the `unfuck` operation runs (prepended if `--operation` did not include it). |
 | `--config <FILE>` / `--styles <FILE>` | Explicit paths to the configuration files. |
 | `--in-place` | Rewrite the input file instead of creating a new one. |
 | `--backup` | Copy the input to `<input>.bak` before writing. |
@@ -85,11 +99,12 @@ restyle config validate
 
 ### Operation order
 
-By default the operations run as **`unfuck-cr` then `restyle`**
+By default the operations run as **`unfuck` then `restyle`**
 (configured in `[process].operations`). `--operation` replaces that
 list, so `--operation restyle,clean` runs `restyle` first and then
-`clean`. `--unfuck-cr` puts `unfuck-cr` at the front of whatever list
-is in effect.
+`clean`. `--unfuck` puts `unfuck` at the front of whatever list is in
+effect. The whole unfuck operation can be switched off with
+`[unfuck].enabled = false`.
 
 `restyle` itself ends with `clean_styles` when
 `[restyle].clean_after` is `true` (the default), exactly like the
@@ -105,10 +120,15 @@ restyle config path      # shows the paths in use
 
 Both files are optional: when they are absent the built-in defaults
 (the ones that reproduce the reference behaviour) are used. A key that
-is *missing* falls back to the reference default; a key that is
-present but set to an empty list (`[]`) means **disabled**. That
+is *missing* falls back to the reference default; a rule category that
+is present with an empty `names` list means **matches nothing**. That
 distinction is deliberate and documented in
 [docs/configuration.md](docs/configuration.md).
+
+`config/restyle.toml` holds the behaviour (`[general]`, `[process]`,
+`[unfuck]`, `[restyle]`); `config/styles.toml` holds the style presets
+as `[presets.<name>.<Style>]` tables that inherit through
+`extends = "<Parent>"`.
 
 Unknown keys are rejected, and both files carry a `version` field so
 future schema changes can be detected.
@@ -116,7 +136,7 @@ future schema changes can be detected.
 ## Output policy
 
 Every text file produced by this project — ASS/SSA output, generated
-TOML, documentation, logs — is:
+TOML, documentation, logs, and the stdout/stderr streams — is:
 
 - UTF-8 encoded,
 - without a byte order mark (BOM),
@@ -141,12 +161,15 @@ cargo build --release
 The test suite contains:
 
 - unit tests for parsing, writing, formatting, colors, timestamps,
-  presets, resizing and every operation;
+  presets, resizing, style inheritance and every operation;
 - `tests/compat.rs` — regression tests mirroring
   `muxtools/tests/test_sub_restyling.py`, comparing style names and
   event text/style against the upstream fixtures;
 - `tests/cli.rs` — end-to-end tests of the binary, including the
-  overwrite guards and reference parity of `process`;
+  implicit/explicit process forms, the overwrite guards and reference
+  parity;
+- `tests/config.rs` — the shipped configuration files must match the
+  generated defaults;
 - `tests/output_policy.rs` — the LF/no-BOM enforcement.
 
 ## Documentation
@@ -157,5 +180,5 @@ The test suite contains:
 
 ## License
 
-MIT — see [MIT-LICENSE](MIT-LICENSE). The test fixtures come from the
+MIT — see [LICENSE](LICENSE). The test fixtures come from the
 `muxtools` test data (WTFPL); see `tests/fixtures/`.

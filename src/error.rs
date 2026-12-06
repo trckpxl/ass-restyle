@@ -37,7 +37,7 @@ pub enum Error {
     #[error("preset '{name}' was not found in the style configuration")]
     MissingPreset { name: String },
 
-    #[error("unknown operation '{name}'; valid operations are: unfuck-cr, restyle, clean")]
+    #[error("unknown operation '{name}'; valid operations are: unfuck, restyle, clean")]
     UnknownOperation { name: String },
 
     #[error("{0}")]

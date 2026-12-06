@@ -11,7 +11,7 @@ use restyle::ass::event::EventKind;
 use restyle::ass::parse;
 use restyle::config::loader::find_preset;
 use restyle::config::schema::RestyleConfig;
-use restyle::operations::{cleanup, restyle as restyle_op, unfuck_cr};
+use restyle::operations::{cleanup, restyle as restyle_op, unfuck};
 
 fn fixture(name: &str) -> String {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -56,13 +56,13 @@ fn dialogue_count(doc: &restyle::ass::document::Document) -> usize {
         .count()
 }
 
-/// The reference's `SubFile(path).unfuck_cr().restyle(GJM_GANDHI_PRESET)`
-/// with the default configuration.
+/// The reference's `SubFile(path)` + muxtools' unfuck routine followed
+/// by `restyle(GJM_GANDHI_PRESET)` with the default configuration.
 fn unfuck_and_restyle(input: &str) -> restyle::ass::document::Document {
     let mut doc = parse(strip_bom(input)).expect("input fixture must parse");
     let config = RestyleConfig::default();
 
-    unfuck_cr::apply(&mut doc, &config.unfuck_cr);
+    unfuck::apply(&mut doc, &config.general, &config.unfuck);
 
     let options = restyle_op::RestyleOptions {
         clean_after: config.restyle.clean_after,
@@ -78,7 +78,7 @@ fn unfuck_and_restyle(input: &str) -> restyle::ass::document::Document {
 }
 
 #[test]
-fn vigilantes_unfuck_cr_and_restyle_matches_fixture() {
+fn vigilantes_unfuck_and_restyle_matches_fixture() {
     let actual_doc = unfuck_and_restyle(&fixture("vigilantes_in.ass"));
     let expected_doc = parse(strip_bom(&fixture("vigilantes_out.ass"))).expect("output parses");
 
@@ -103,7 +103,7 @@ fn vigilantes_unfuck_cr_and_restyle_matches_fixture() {
 }
 
 #[test]
-fn last_boss_ccc_unfuck_cr_and_restyle_matches_fixture() {
+fn last_boss_ccc_unfuck_and_restyle_matches_fixture() {
     let actual_doc = unfuck_and_restyle(&fixture("lastboss_in.ass"));
     let expected_doc = parse(strip_bom(&fixture("lastboss_out.ass"))).expect("output parses");
 
@@ -127,13 +127,15 @@ fn last_boss_ccc_unfuck_cr_and_restyle_matches_fixture() {
     }
 }
 
-/// `unfuck_cr` orphans the converted positional styles; cleaning after
-/// it must remove exactly the ones no event references any more.
+/// The unfuck operation orphans the converted positional styles;
+/// cleaning after it must remove exactly the ones no event references
+/// any more.
 #[test]
-fn clean_after_removes_styles_orphaned_by_unfuck_cr() {
+fn clean_after_removes_styles_orphaned_by_unfuck() {
     let mut doc = parse(strip_bom(&fixture("vigilantes_in.ass"))).expect("parses");
     let before = style_names(&doc);
-    unfuck_cr::apply(&mut doc, &RestyleConfig::default().unfuck_cr);
+    let config = RestyleConfig::default();
+    unfuck::apply(&mut doc, &config.general, &config.unfuck);
     let stats = cleanup::clean_styles(&mut doc);
 
     assert!(

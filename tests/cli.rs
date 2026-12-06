@@ -136,13 +136,20 @@ fn help_exits_zero_and_documents_the_commands() {
     let out = stdout(&output);
     for flag in [
         "--preset",
-        "--unfuck-cr",
+        "--unfuck",
         "--operation",
         "--in-place",
         "--backup",
         "--force",
     ] {
         assert!(out.contains(flag), "process --help must mention {flag}");
+    }
+
+    // The implicit form shares the same flags.
+    let output = run(&dir, &["--help"]);
+    let out = stdout(&output);
+    for flag in ["--preset", "--unfuck", "--operation", "--in-place"] {
+        assert!(out.contains(flag), "--help must mention {flag}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -175,6 +182,45 @@ fn presets_lists_the_eight_builtins() {
         assert!(out.contains(preset), "presets must list {preset}");
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn presets_list_flag_shows_every_style() {
+    let dir = workdir("presets-list");
+    let output = run(&dir, &["presets", "--list"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let out = stdout(&output);
+    // The detailed listing prints font names for every style.
+    assert!(
+        out.contains("Gandhi Sans"),
+        "must list style details: {out}"
+    );
+
+    // --verbose renders the same detail.
+    let verbose = run(&dir, &["presets", "--verbose"]);
+    assert!(verbose.status.success(), "{}", stderr(&verbose));
+    assert_eq!(stdout(&verbose), out, "--list and --verbose agree");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---------------------------------------------------------------------------
+// The strict output policy also covers the streams themselves
+// ---------------------------------------------------------------------------
+
+/// stdout/stderr are text too: UTF-8, no BOM, no CR.
+fn assert_streams_obey_policy(output: &Output) {
+    for (label, bytes) in [("stdout", &output.stdout), ("stderr", &output.stderr)] {
+        assert!(
+            !bytes.starts_with(b"\xef\xbb\xbf"),
+            "{label}: must not start with a BOM"
+        );
+        assert!(!bytes.contains(&b'\r'), "{label}: must be LF-only (no CR)");
+        assert!(
+            String::from_utf8(bytes.clone()).is_ok(),
+            "{label}: must be UTF-8"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -361,7 +407,7 @@ fn process_honours_output_flag_and_operation_list() {
     let dir = workdir("process-flags");
     std::fs::copy(fixture("lastboss_in.ass"), dir.join("in.ass")).unwrap();
 
-    // Only the restyle operation (no unfuck-cr).
+    // Only the restyle operation (no unfuck).
     let output = run(
         &dir,
         &[
@@ -376,7 +422,7 @@ fn process_honours_output_flag_and_operation_list() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert_output_policy(&dir.join("only_restyle.ass"));
 
-    // Only the unfuck-cr operation.
+    // Only the unfuck operation.
     let output = run(
         &dir,
         &[
@@ -385,7 +431,7 @@ fn process_honours_output_flag_and_operation_list() {
             "-o",
             "only_unfuck.ass",
             "--operation",
-            "unfuck-cr",
+            "unfuck",
         ],
     );
     assert!(output.status.success(), "{}", stderr(&output));
@@ -404,7 +450,7 @@ fn process_honours_output_flag_and_operation_list() {
     assert!(!output.status.success());
     assert!(stderr(&output).contains("bogus"), "{}", stderr(&output));
 
-    // --unfuck-cr adds the operation to the list.
+    // --unfuck adds the operation to the list.
     let output = run(
         &dir,
         &[
@@ -414,13 +460,13 @@ fn process_honours_output_flag_and_operation_list() {
             "y.ass",
             "--operation",
             "restyle",
-            "--unfuck-cr",
+            "--unfuck",
         ],
     );
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
         std::fs::read(dir.join("y.ass")).unwrap() != a,
-        "--unfuck-cr must change the result"
+        "--unfuck must change the result"
     );
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -461,6 +507,113 @@ fn process_accepts_a_preset_flag_and_quiet_mode() {
     let text = std::fs::read_to_string(dir.join("lato.ass")).unwrap();
     assert!(text.contains("Lato"), "the lato preset must be applied");
     assert_output_policy(&dir.join("lato.ass"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---------------------------------------------------------------------------
+// implicit process: `restyle <input>` == `restyle process <input>`
+// ---------------------------------------------------------------------------
+
+#[test]
+fn implicit_process_matches_explicit_process() {
+    let explicit = workdir("implicit-explicit");
+    let implicit = workdir("implicit-implicit");
+    std::fs::copy(fixture("vigilantes_in.ass"), explicit.join("in.ass")).unwrap();
+    std::fs::copy(fixture("vigilantes_in.ass"), implicit.join("in.ass")).unwrap();
+
+    let a = run(&explicit, &["process", "in.ass"]);
+    assert!(a.status.success(), "{}", stderr(&a));
+    let b = run(&implicit, &["in.ass"]);
+    assert!(b.status.success(), "{}", stderr(&b));
+    assert_streams_obey_policy(&a);
+    assert_streams_obey_policy(&b);
+
+    let a_bytes = std::fs::read(explicit.join("in_restyled.ass")).unwrap();
+    let b_bytes = std::fs::read(implicit.join("in_restyled.ass")).unwrap();
+    assert_eq!(
+        a_bytes, b_bytes,
+        "restyle <input> must equal restyle process <input>"
+    );
+
+    let _ = std::fs::remove_dir_all(&explicit);
+    let _ = std::fs::remove_dir_all(&implicit);
+}
+
+#[test]
+fn implicit_process_honours_the_process_flags() {
+    let dir = workdir("implicit-flags");
+    std::fs::copy(fixture("lastboss_in.ass"), dir.join("in.ass")).unwrap();
+
+    // -o and --operation work without the `process` keyword.
+    let output = run(&dir, &["in.ass", "-o", "out.ass", "--operation", "restyle"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_output_policy(&dir.join("out.ass"));
+
+    // The default output name is used when -o is omitted.
+    let output = run(&dir, &["in.ass", "--operation", "restyle", "--force"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(dir.join("in_restyled.ass").exists());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn bare_invocation_reports_a_missing_input() {
+    let dir = workdir("bare");
+    let output = run(&dir, &[]);
+    assert!(!output.status.success(), "must fail without an input");
+    assert_streams_obey_policy(&output);
+    let err = stderr(&output);
+    assert!(
+        err.contains("no input file"),
+        "must say what is missing: {err}"
+    );
+    assert!(err.contains("error"), "must be an error: {err}");
+
+    // Flags without an input file fail the same way.
+    let output = run(&dir, &["--preset", "gandhi"]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("no input file"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn input_cannot_be_combined_with_a_subcommand() {
+    let dir = workdir("ambiguous");
+    std::fs::copy(fixture("vigilantes_in.ass"), dir.join("in.ass")).unwrap();
+
+    let output = run(&dir, &["in.ass", "presets"]);
+    assert!(!output.status.success(), "must reject the ambiguity");
+    assert_streams_obey_policy(&output);
+    let err = stderr(&output);
+    assert!(
+        err.contains("cannot be combined"),
+        "must explain the conflict: {err}"
+    );
+    assert!(!dir.join("in_restyled.ass").exists(), "nothing must run");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn management_commands_win_over_input_paths() {
+    // Even with a file literally named `presets`, the subcommand runs.
+    let dir = workdir("management-wins");
+    std::fs::copy(fixture("vigilantes_in.ass"), dir.join("presets")).unwrap();
+
+    let output = run(&dir, &["presets"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains("available presets"),
+        "the subcommand must win: {}",
+        stdout(&output)
+    );
+    assert!(
+        dir.join("presets").exists() && !dir.join("presets_restyled.ass").exists(),
+        "the file must not be processed"
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
