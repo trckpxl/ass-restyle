@@ -1,5 +1,7 @@
 # restyle
 
+[![CI](https://github.com/trckpxl/ass-restyle/actions/workflows/ci.yml/badge.svg)](https://github.com/trckpxl/ass-restyle/actions/workflows/ci.yml)
+
 A standalone, cross-platform CLI that ports the subtitle styling
 functionality of the Python library
 [muxtools](https://github.com/JustaPenguin/autosub) to pure Rust:
@@ -39,6 +41,23 @@ cargo build --release
 The release profile uses `opt-level = "z"`, LTO, `codegen-units = 1`,
 `strip = true` and `panic = "abort"` for a small, dependency-free
 binary.
+
+Prebuilt binaries for Linux (x86-64, arm64), macOS (x86-64, Apple
+silicon) and Windows (x86-64, x86) are attached to every
+[release](https://github.com/trckpxl/ass-restyle/releases) and uploaded
+as the `restyle-binaries` artifact of the release workflow:
+
+| Target | Package |
+| --- | --- |
+| `x86_64-unknown-linux-gnu` | `.tar.gz` |
+| `aarch64-unknown-linux-gnu` | `.tar.gz` |
+| `x86_64-apple-darwin` | `.tar.gz` |
+| `aarch64-apple-darwin` | `.tar.gz` |
+| `x86_64-pc-windows-msvc` | `.zip` |
+| `i686-pc-windows-msvc` | `.zip` |
+
+Each package contains the `restyle` binary plus `README.md` and
+`LICENSE`; `SHA256SUMS` lists every archive.
 
 ## Quick start
 
