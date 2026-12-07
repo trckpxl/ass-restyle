@@ -141,16 +141,36 @@ fn help_exits_zero_and_documents_the_commands() {
         "--in-place",
         "--backup",
         "--force",
+        "--overwrite",
+        "--no-recursive",
+        "--fail-fast",
     ] {
         assert!(out.contains(flag), "process --help must mention {flag}");
     }
+    // Batch inputs are positional and optional.
+    assert!(
+        out.contains("[INPUTS]..."),
+        "process --help must show the input list: {out}"
+    );
 
     // The implicit form shares the same flags.
     let output = run(&dir, &["--help"]);
     let out = stdout(&output);
-    for flag in ["--preset", "--unfuck", "--operation", "--in-place"] {
+    for flag in [
+        "--preset",
+        "--unfuck",
+        "--operation",
+        "--in-place",
+        "--overwrite",
+        "--no-recursive",
+        "--fail-fast",
+    ] {
         assert!(out.contains(flag), "--help must mention {flag}");
     }
+    assert!(
+        out.contains("[INPUTS]..."),
+        "--help must show the input list: {out}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

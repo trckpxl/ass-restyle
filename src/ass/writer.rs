@@ -93,12 +93,41 @@ fn write_format(block: &mut String, format: &[String]) {
 }
 
 /// Writes a document to a file with UTF-8 encoding, no BOM and LF.
+///
+/// The bytes first land in a hidden temporary file next to the target
+/// and are renamed into place, so an interrupted write can never leave a
+/// half-written subtitle file behind. The temporary file is removed
+/// when anything goes wrong.
 pub fn write_file(doc: &Document, path: &std::path::Path) -> crate::error::Result<()> {
     let contents = to_string(doc);
-    std::fs::write(path, contents).map_err(|source| crate::error::Error::Write {
-        path: path.to_path_buf(),
-        source,
-    })
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+
+    let mut name = std::ffi::OsString::from(".");
+    name.push(
+        path.file_name()
+            .unwrap_or_else(|| std::ffi::OsStr::new("output")),
+    );
+    name.push(format!(".{}.tmp", std::process::id()));
+    let temporary = parent.join(name);
+
+    let result = (|| {
+        std::fs::write(&temporary, &contents).map_err(|source| crate::error::Error::Write {
+            path: temporary.clone(),
+            source,
+        })?;
+        std::fs::rename(&temporary, path).map_err(|source| crate::error::Error::Write {
+            path: path.to_path_buf(),
+            source,
+        })
+    })();
+
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result
 }
 
 #[cfg(test)]

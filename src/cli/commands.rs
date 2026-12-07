@@ -2,10 +2,12 @@
 
 use super::ProcessArgs;
 use crate::ass::document::{SectionKind, StyleLine};
+use crate::batch::{Summary, discovery, exec, plan};
 use crate::config::loader::{self, ConfigPaths, ConfigSource, LoadedConfig};
 use crate::config::validation::{self, KNOWN_OPERATIONS};
 use crate::error::{Error, Result};
 use crate::operations::{cleanup, restyle, unfuck};
+use crate::presets::Preset;
 use std::path::{Path, PathBuf};
 
 /// Prints an error and returns the exit code.
@@ -14,131 +16,216 @@ fn fail(error: Error) -> i32 {
     1
 }
 
-/// Runs `process` (the implicit `restyle <input>` form resolves here too).
-pub fn process(input: PathBuf, args: ProcessArgs) -> i32 {
-    match process_inner(&input, &args) {
-        Ok(()) => 0,
+/// Runs `process` (the implicit `restyle <inputs>` form resolves here too).
+pub fn process(inputs: Vec<PathBuf>, args: ProcessArgs) -> i32 {
+    if inputs.is_empty() {
+        eprintln!("error: no input file or directory given");
+        eprintln!(
+            "usage: restyle <input.ass|directory> [options]  (or 'restyle process <input.ass|directory>')"
+        );
+        return 1;
+    }
+    match process_inner(inputs, args) {
+        Ok(exit) => exit,
         Err(error) => fail(error),
     }
 }
 
-fn process_inner(input: &Path, args: &ProcessArgs) -> Result<()> {
-    let loaded = loader::load(args.config.as_deref(), args.styles.as_deref())?;
-    let presets = loader::effective_presets(&loaded.styles)?;
-    let preset_name = args
-        .preset
-        .as_deref()
-        .unwrap_or(&loaded.restyle.process.preset);
-    let preset =
-        loader::find_preset(&presets, preset_name).ok_or_else(|| Error::MissingPreset {
-            name: preset_name.to_string(),
-        })?;
+fn process_inner(inputs: Vec<PathBuf>, args: ProcessArgs) -> Result<i32> {
+    // 1. Discovery: files and directories into one deterministic list.
+    let discovery = discovery::discover(
+        &inputs,
+        &discovery::Options {
+            recursive: !args.no_recursive,
+        },
+    )?;
+    if discovery.files.is_empty() {
+        return Err(Error::msg(
+            "no supported subtitle files (.ass, .ssa) found in the given inputs",
+        ));
+    }
+    // The classic single-file invocation keeps its strict behaviour.
+    let legacy = inputs.len() == 1 && !discovery.roots()[0].is_dir;
 
-    let operations = resolve_operations(args, &loaded)?;
-    if args.verbose && !args.quiet {
-        eprintln!(
-            "config: {} / {}",
-            loaded.restyle_source.describe(),
-            loaded.styles_source.describe()
-        );
-        eprintln!("operations: {}", operations.join(", "));
+    // 2. Configuration, presets and operations, loaded once per run.
+    let pipeline = Pipeline::new(args, legacy)?;
+
+    // 3. Planning: every output path and overwrite rule is settled
+    //    before the first file is written.
+    let planned = plan::plan(
+        &discovery,
+        &plan::Options {
+            output: pipeline.args.output.clone(),
+            in_place: pipeline.args.in_place,
+            overwrite: pipeline.args.overwrite,
+            backup: pipeline.args.backup,
+            strict_existing: legacy,
+        },
+    )?;
+
+    // 4. Execution: the same single-file pipeline for every entry.
+    let quiet = pipeline.args.quiet;
+    let outcome = exec::execute(
+        &planned,
+        pipeline.args.fail_fast,
+        pipeline.args.verbose,
+        |input, output| pipeline.process_file(input, output),
+    );
+
+    if !legacy {
+        Summary {
+            total: discovery.files.len(),
+            processed: outcome.processed,
+            failed: outcome.failed,
+            skipped: outcome.skipped,
+            output: planned.location.clone(),
+        }
+        .print(quiet);
     }
 
-    let text = read_utf8(input)?;
-    let mut doc = crate::ass::parse(&text)?;
+    Ok(if outcome.failed > 0 { 1 } else { 0 })
+}
 
-    for operation in &operations {
-        match operation.as_str() {
-            "unfuck" => {
-                if !loaded.restyle.unfuck.enabled {
-                    if args.verbose && !args.quiet {
-                        eprintln!("unfuck: disabled in the configuration, skipped");
+/// The configuration, preset and operations of one run: loaded once and
+/// reused for every file so batch and single-file results match exactly.
+struct Pipeline {
+    loaded: LoadedConfig,
+    preset: Preset,
+    operations: Vec<String>,
+    args: ProcessArgs,
+    /// Print the classic single-file success line.
+    legacy: bool,
+}
+
+impl Pipeline {
+    fn new(args: ProcessArgs, legacy: bool) -> Result<Self> {
+        let loaded = loader::load(args.config.as_deref(), args.styles.as_deref())?;
+        let presets = loader::effective_presets(&loaded.styles)?;
+        let preset_name = args
+            .preset
+            .as_deref()
+            .unwrap_or(&loaded.restyle.process.preset);
+        let preset = loader::find_preset(&presets, preset_name)
+            .ok_or_else(|| Error::MissingPreset {
+                name: preset_name.to_string(),
+            })?
+            .clone();
+
+        let operations = resolve_operations(&args, &loaded)?;
+        if args.verbose && !args.quiet {
+            eprintln!(
+                "config: {} / {}",
+                loaded.restyle_source.describe(),
+                loaded.styles_source.describe()
+            );
+            eprintln!("operations: {}", operations.join(", "));
+        }
+
+        Ok(Pipeline {
+            loaded,
+            preset,
+            operations,
+            args,
+            legacy,
+        })
+    }
+
+    /// Reads, transforms and writes one file.
+    fn process_file(&self, input: &Path, output: &Path) -> Result<()> {
+        let text = read_utf8(input)?;
+        let mut doc = crate::ass::parse(&text)?;
+
+        for operation in &self.operations {
+            match operation.as_str() {
+                "unfuck" => {
+                    if !self.loaded.restyle.unfuck.enabled {
+                        if self.args.verbose && !self.args.quiet {
+                            eprintln!("unfuck: disabled in the configuration, skipped");
+                        }
+                    } else {
+                        let stats = unfuck::apply(
+                            &mut doc,
+                            &self.loaded.restyle.general,
+                            &self.loaded.restyle.unfuck,
+                        );
+                        if self.args.verbose && !self.args.quiet {
+                            eprintln!(
+                                "unfuck: {} lines restyled ({} tagged, {} replaced)",
+                                stats.restyled, stats.tagged, stats.replaced
+                            );
+                        }
                     }
-                } else {
-                    let stats =
-                        unfuck::apply(&mut doc, &loaded.restyle.general, &loaded.restyle.unfuck);
-                    if args.verbose && !args.quiet {
+                }
+                "restyle" => {
+                    let options = restyle::RestyleOptions {
+                        clean_after: self.loaded.restyle.restyle.clean_after,
+                        delete_existing: self.loaded.restyle.restyle.delete_existing,
+                        adjust_styles: self.loaded.restyle.restyle.adjust_styles,
+                    };
+                    let stats = restyle::apply(&mut doc, self.preset.styles.clone(), &options)?;
+                    if self.args.verbose && !self.args.quiet {
+                        let resized = if stats.resized {
+                            format!("resized for PlayResY {}", stats.play_res_y)
+                        } else {
+                            "not resized".to_string()
+                        };
                         eprintln!(
-                            "unfuck: {} lines restyled ({} tagged, {} replaced)",
-                            stats.restyled, stats.tagged, stats.replaced
+                            "restyle: {} -> {} styles ({resized})",
+                            stats.styles_before, stats.styles_after
                         );
                     }
                 }
-            }
-            "restyle" => {
-                let options = restyle::RestyleOptions {
-                    clean_after: loaded.restyle.restyle.clean_after,
-                    delete_existing: loaded.restyle.restyle.delete_existing,
-                    adjust_styles: loaded.restyle.restyle.adjust_styles,
-                };
-                let stats = restyle::apply(&mut doc, preset.styles.clone(), &options)?;
-                if args.verbose && !args.quiet {
-                    let resized = if stats.resized {
-                        format!("resized for PlayResY {}", stats.play_res_y)
-                    } else {
-                        "not resized".to_string()
-                    };
-                    eprintln!(
-                        "restyle: {} -> {} styles ({resized})",
-                        stats.styles_before, stats.styles_after
-                    );
+                "clean" => {
+                    let stats = cleanup::clean_styles(&mut doc);
+                    if self.args.verbose && !self.args.quiet {
+                        eprintln!("clean: removed {} unused styles", stats.removed);
+                    }
+                }
+                other => {
+                    return Err(Error::UnknownOperation {
+                        name: other.to_string(),
+                    });
                 }
             }
-            "clean" => {
-                let stats = cleanup::clean_styles(&mut doc);
-                if args.verbose && !args.quiet {
-                    eprintln!("clean: removed {} unused styles", stats.removed);
-                }
+        }
+
+        if self.args.backup {
+            let backup = plan::backup_path(input);
+            std::fs::copy(input, &backup).map_err(|source| Error::Write {
+                path: backup.clone(),
+                source,
+            })?;
+            if !self.args.quiet {
+                eprintln!("backup: {}", backup.display());
             }
-            other => {
-                return Err(Error::UnknownOperation {
-                    name: other.to_string(),
-                });
+        }
+
+        if let Some(parent) = output.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent).map_err(|source| Error::Write {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+        crate::ass::writer::write_file(&doc, output)?;
+
+        if self.legacy {
+            if !self.args.quiet {
+                let stats = doc.stats();
+                println!(
+                    "wrote {} ({} styles, {} events) using preset '{}'",
+                    output.display(),
+                    stats.styles,
+                    stats.events,
+                    self.preset.name
+                );
             }
+        } else if self.args.verbose && !self.args.quiet {
+            eprintln!("wrote {}", output.display());
         }
+        Ok(())
     }
-
-    let output = resolve_output(input, args)?;
-    guard_overwrite(input, args, &output)?;
-
-    if args.backup {
-        let backup_path = backup_path(input);
-        if backup_path.exists() && !args.force {
-            return Err(Error::msg(format!(
-                "backup file already exists: {} (use --force to overwrite)",
-                backup_path.display()
-            )));
-        }
-        std::fs::copy(input, &backup_path).map_err(|source| Error::Write {
-            path: backup_path.clone(),
-            source,
-        })?;
-        if !args.quiet {
-            eprintln!("backup: {}", backup_path.display());
-        }
-    }
-
-    if let Some(parent) = output.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        std::fs::create_dir_all(parent).map_err(|source| Error::Write {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
-    crate::ass::writer::write_file(&doc, &output)?;
-
-    if !args.quiet {
-        let stats = doc.stats();
-        println!(
-            "wrote {} ({} styles, {} events) using preset '{}'",
-            output.display(),
-            stats.styles,
-            stats.events,
-            preset.name
-        );
-    }
-    Ok(())
 }
 
 /// Resolves and validates the operation list.
@@ -158,53 +245,6 @@ fn resolve_operations(args: &ProcessArgs, loaded: &LoadedConfig) -> Result<Vec<S
         }
     }
     Ok(operations)
-}
-
-/// The output path when neither `-o` nor `--in-place` is given.
-fn default_output(input: &Path) -> PathBuf {
-    let mut name = input.file_stem().unwrap_or_default().to_os_string();
-    name.push("_restyled");
-    match input.extension() {
-        Some(extension) => {
-            name.push(".");
-            name.push(extension);
-        }
-        None => name.push(".ass"),
-    }
-    input.with_file_name(name)
-}
-
-fn resolve_output(input: &Path, args: &ProcessArgs) -> Result<PathBuf> {
-    if args.in_place {
-        return Ok(input.to_path_buf());
-    }
-    if let Some(output) = &args.output {
-        return Ok(output.clone());
-    }
-    Ok(default_output(input))
-}
-
-/// Refuses to clobber files unexpectedly.
-fn guard_overwrite(input: &Path, args: &ProcessArgs, output: &Path) -> Result<()> {
-    if output == input && !args.in_place && !args.force {
-        return Err(Error::msg(format!(
-            "refusing to overwrite the input file '{}' (use --in-place or --force)",
-            input.display()
-        )));
-    }
-    if output.exists() && output != input && !args.force {
-        return Err(Error::msg(format!(
-            "output file already exists: {} (use --force to overwrite)",
-            output.display()
-        )));
-    }
-    Ok(())
-}
-
-fn backup_path(input: &Path) -> PathBuf {
-    let mut name = input.as_os_str().to_os_string();
-    name.push(".bak");
-    PathBuf::from(name)
 }
 
 /// Reads a file as UTF-8 (a BOM is tolerated on input).

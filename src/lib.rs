@@ -6,6 +6,7 @@
 //! beyond the standard library.
 
 pub mod ass;
+pub mod batch;
 pub mod cli;
 pub mod config;
 pub mod error;

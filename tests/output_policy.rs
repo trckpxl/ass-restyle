@@ -73,6 +73,10 @@ fn docs_and_project_files_obey_the_output_policy() {
         "src/ass/mod.rs",
         "src/ass/parser.rs",
         "src/ass/writer.rs",
+        "src/batch/mod.rs",
+        "src/batch/discovery.rs",
+        "src/batch/plan.rs",
+        "src/batch/exec.rs",
         "src/config/loader.rs",
         "src/config/schema.rs",
         "src/config/validation.rs",
@@ -86,6 +90,7 @@ fn docs_and_project_files_obey_the_output_policy() {
         "src/presets/defaults.rs",
         "tests/compat.rs",
         "tests/cli.rs",
+        "tests/batch.rs",
         "tests/config.rs",
         "tests/output_policy.rs",
     ] {

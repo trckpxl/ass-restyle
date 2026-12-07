@@ -14,11 +14,16 @@ restyle/
 │   ├── cli/
 │   │   ├── mod.rs        # clap definitions (Cli, Command, ConfigAction) + run()
 │   │   └── commands.rs   # process / presets / config / info implementations
+│   ├── batch/            # folder and batch input (stages 1-4 of `process`)
+│   │   ├── mod.rs        # Summary + OutputLocation (the report)
+│   │   ├── discovery.rs  # inputs -> sorted, de-duplicated file list
+│   │   ├── plan.rs       # file list -> output paths + overwrite rules
+│   │   └── exec.rs       # run the single-file pipeline over a plan
 │   ├── ass/              # the ASS/SSA document model
 │   │   ├── mod.rs        # parse() re-export
 │   │   ├── document.rs   # Document, Section, SectionKind, accessors, stats
 │   │   ├── parser.rs     # text -> Document (strict arity, section rules)
-│   │   ├── writer.rs     # Document -> text, write_file()
+│   │   ├── writer.rs     # Document -> text, atomic write_file()
 │   │   ├── style.rs      # Style + field get/set
 │   │   ├── event.rs      # Event, EventKind, TimeCode, timestamps
 │   │   ├── color.rs      # Color parse/format (&HAABBGGRR, #RRGGBB)
@@ -43,48 +48,86 @@ restyle/
     ├── fixtures/         # upstream input/output pairs (WTFPL)
     ├── compat.rs         # mirrors muxtools/tests/test_sub_restyling.py
     ├── cli.rs            # end-to-end binary tests
+    ├── batch.rs          # end-to-end folder/batch input tests
     ├── config.rs         # shipped config files == generated defaults
     └── output_policy.rs  # LF / no-BOM enforcement
 ```
 
 ## Data flow
 
+`process` runs four stages, each one a separate component:
+
 ```
 CLI args ──► cli::run()
                  │
-                 ├─► (no subcommand) input present   implicit `process`
+                 ├─► (no subcommand) inputs present   implicit `process`
                  │
-                 ├─► config::loader::load()          restyle.toml + styles.toml
-                 │        └─► effective_presets()    built-ins merged with config,
-                 │             (Result)              configured presets resolved
-                 │                                   through inherit.rs
+   stage 1       ├─► batch::discovery::discover()     files + folders ->
+                 │        └─► walk, filter (.ass/.ssa, no hidden,
+                 │            no symlinks), sort, de-duplicate
                  │
-                 ├─► ass::parse(text)                Document
+   stage 2       ├─► config::loader::load()           once per run
+                 │        └─► effective_presets()     built-ins merged with
+                 │             (Result)               config, presets resolved
+                 │                                    through inherit.rs
                  │
-                 ├─► for op in operations:           unfuck | restyle | clean
-                 │        └─► operations::*
+   stage 3       ├─► batch::plan::plan()              output paths, collisions,
+                 │                                    overwrite/backup rules
                  │
-                 └─► ass::writer::write_file(doc)    UTF-8, no BOM, LF
+   stage 4       └─► batch::exec::execute()           one entry at a time
+                    │        ├─► ass::parse(text)     Document
+                    │        ├─► for op in operations: unfuck | restyle | clean
+                    │        └─► ass::writer::write_file()  temp file + rename
+                    │
+                    └─► Summary::print()              counts + destination
 ```
+
+Configuration, presets and the operation list are loaded **once** and
+held by `commands::Pipeline`, which exposes `process_file(input,
+output)`. Both the single-file and the batch path call that same
+method, so a batch result is byte-identical to running each file on its
+own (asserted by `tests/batch.rs`).
 
 `process` resolves, in this order:
 
-1. the configuration files (explicit `--config`/`--styles`, else
+1. discovery — the input arguments become one deterministic file list
+   (missing/unsupported inputs abort here, before anything else),
+2. the configuration files (explicit `--config`/`--styles`, else
    `./config/*.toml`, else the built-in defaults),
-2. the preset (`--preset`, else `[process].preset`),
-3. the operation list (`--operation`, else `[process].operations`,
+3. the preset (`--preset`, else `[process].preset`),
+4. the operation list (`--operation`, else `[process].operations`,
    with `--unfuck` prepended if needed),
-4. the output path (`-o`, else `--in-place`, else
-   `<stem>_restyled<ext>`),
+5. the plan — every output path, every collision and every overwrite
+   rule is settled before the first file is written,
 
-and only then performs the overwrite guards, the optional backup, and
-the write.
+and only then are the optional backup, the write and the report
+performed, file by file.
 
-The CLI itself is `Cli { command, input, process }`: a management
-subcommand wins over the positional input, an input file combined with
-a subcommand is an explicit error, and neither input nor subcommand is
-an error (exit code 1). `restyle <input>` and
-`restyle process <input>` build the same `ProcessArgs`.
+The CLI itself is `Cli { command, inputs, process }`: a management
+subcommand wins over the positional inputs, an input path combined with
+a subcommand is an explicit error, and no input at all is an error
+(exit code 1). `restyle <inputs>` and `restyle process <inputs>` build
+the same `ProcessArgs`.
+
+### Output mapping
+
+| Inputs | `-o` | Output |
+| --- | --- | --- |
+| one file | none | `<stem>_restyled<ext>` next to the input |
+| one file | a file path | that exact file |
+| one file | a directory path | `<dir>/<filename>` |
+| one folder | none | sibling `<folder>.restyled/` tree |
+| several paths | none | `<folder>.restyled/` per folder root, loose files beside themselves |
+| several paths | a directory path | `<dir>/<relative path>`, prefixed with the root folder name |
+
+`-o` is a directory when any input is a folder, when there is more than
+one input, when the path ends in a separator, or when it already exists
+as a directory; otherwise it is a file (only reachable with a single
+file input).
+
+A single-file invocation keeps its strict behaviour: an existing output
+is a planning error. In a batch an existing output is **skipped** so an
+interrupted run resumes; `--overwrite`/`--force` rewrites either way.
 
 ## The document model
 
@@ -127,6 +170,9 @@ relative position of `;` comments inside the style and event sections.
   formatter, colors as `&HAABBGGRR`, timestamps as `H:MM:SS.CC`
   (unpadded hours).
 - No BOM, no CR, ever — see `tests/output_policy.rs`.
+- `write_file` is atomic: the bytes go to a hidden `.<name>.<pid>.tmp`
+  next to the target and are renamed into place. The temporary file is
+  removed if anything fails, so a run never leaves a partial output.
 
 ## Operations
 
@@ -234,6 +280,17 @@ means the Crunchyroll defaults, `[]` means no replacements.
 operation. The binary converts it into `error: …` on stderr and exit
 code `1`; clap handles usage errors itself.
 
+A batch run distinguishes three classes:
+
+| Class | Reported as | Effect |
+| --- | --- | --- |
+| discovery | `error: discovery failed:` + one ` - <reason>` line per bad input | aborts before anything else |
+| planning | `error: planning failed:` + one ` - <reason>` line per violation | aborts before anything is written |
+| processing | `error: <path>: <reason>`, one line per failing file | that file fails, the run continues |
+
+The exit code is `1` if any class produced an error, `0` otherwise;
+`--fail-fast` only changes how far processing gets, never the code.
+
 ## Testing strategy
 
 1. **Unit tests** live next to the code they cover (fmt, color, time,
@@ -251,8 +308,15 @@ code `1`; clap handles usage errors itself.
    input/subcommand ambiguity guard, overwrite guards,
    `--in-place`/`--backup`, operation selection, quiet mode, stream
    output policy, and reference parity.
-4. **`tests/config.rs`** pins the shipped `config/*.toml` files to the
+4. **`tests/batch.rs`** runs the real binary over folders and mixed
+   input lists: discovery (recursion, hidden entries, ordering,
+   de-duplication, invalid inputs, discovery happening once),
+   output planning (every row of the mapping table, collisions, backup
+   and overwrite rules), execution (batch/single-file equivalence,
+   one failure not stopping the batch, `--fail-fast`, the summary
+   invariant, no leftover temporary files) and reporting/exit codes.
+5. **`tests/config.rs`** pins the shipped `config/*.toml` files to the
    generated defaults and to the built-in presets.
-5. **`tests/output_policy.rs`** asserts UTF-8/no-BOM/LF/single-trailing
+6. **`tests/output_policy.rs`** asserts UTF-8/no-BOM/LF/single-trailing
    newline on every produced text file, including the docs and the
    `.gitattributes` rule itself.
