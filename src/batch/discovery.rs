@@ -350,8 +350,27 @@ mod tests {
 
         let found = discover(std::slice::from_ref(&dir), &Options::default()).unwrap();
         let paths = names(&found);
-        assert_eq!(paths.len(), 1, "links must be skipped: {paths:?}");
-        assert!(paths[0].ends_with("real.ass"));
+
+        // Both real files are found, neither link is walked.
+        assert_eq!(paths.len(), 2, "links must be skipped: {paths:?}");
+        assert!(
+            paths.iter().any(|path| path.ends_with("/real.ass")),
+            "{paths:?}"
+        );
+        assert!(
+            paths
+                .iter()
+                .any(|path| path.ends_with("/elsewhere/other.ass")),
+            "{paths:?}"
+        );
+        assert!(
+            !paths.iter().any(|path| path.ends_with("/alias.ass")),
+            "a link to a file must not be listed: {paths:?}"
+        );
+        assert!(
+            !paths.iter().any(|path| path.contains("/linked/")),
+            "a link to a directory must not be walked: {paths:?}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
