@@ -43,16 +43,18 @@ jobs:
       - name: Stage binaries
         shell: bash
         run: |
-          stage="dist/restyle-${{ github.ref_name }}-${{ matrix.target }}"
-          mkdir -p "$stage"
-          cp "target/${{ matrix.target }}/release/restyle" "$stage/" 2>/dev/null ||
-            cp "target/${{ matrix.target }}/release/restyle.exe" "$stage/"
-          cp README.md LICENSE "$stage/"
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/restyle" dist/ 2>/dev/null ||
+            cp "target/${{ matrix.target }}/release/restyle.exe" dist/
+          cp README.md LICENSE dist/
 
+      # The artifact name carries the tag and target; the package job
+      # rebuilds the per-platform directory from it, so nothing depends
+      # on how upload-artifact roots a single directory.
       - uses: actions/upload-artifact@v7
         with:
-          name: restyle-${{ matrix.target }}
-          path: dist/*
+          name: restyle-${{ github.ref_name }}-${{ matrix.target }}
+          path: dist
           if-no-files-found: error
 
   package:
@@ -68,18 +70,19 @@ jobs:
         with:
           pattern: restyle-*
           path: dist
-          merge-multiple: true
 
       - name: Archive per platform
         working-directory: dist
         run: |
           for dir in */; do
+            [ -d "$dir" ] || continue
             name="${dir%/}"
+            { [ -f "$dir/restyle" ] || [ -f "$dir/restyle.exe" ]; } ||
+              { echo "::error::no binary in $name"; exit 1; }
             case "$name" in
-              *windows*) zip -rq "${name}.zip" "$dir" ;;
-              *)         tar -czf "${name}.tar.gz" "$dir" ;;
+              *windows*) zip -rq "${name}.zip" "$dir" && rm -rf "$dir" ;;
+              *)         tar -czf "${name}.tar.gz" "$dir" && rm -rf "$dir" ;;
             esac
-            rm -rf "$dir"
           done
           sha256sum ./*.zip ./*.tar.gz > SHA256SUMS
           cat SHA256SUMS
